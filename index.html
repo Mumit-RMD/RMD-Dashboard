@@ -1,1 +1,1567 @@
-# RMD-Dashboard
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>RMD Operations Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg: #12161a;
+    --bg-grid: #171c21;
+    --panel: #1b2127;
+    --panel-2: #212831;
+    --panel-3: #262e38;
+    --border: #313a44;
+    --border-soft: #262d35;
+    --text: #e9edf0;
+    --text-dim: #93a3ae;
+    --text-faint: #5c6b76;
+    --amber: #e8a33d;
+    --amber-dim: #6b5228;
+    --teal: #49b28e;
+    --teal-dim: #234a3d;
+    --red: #d6604d;
+    --red-dim: #522c26;
+    --blue: #5b9bd1;
+    --blue-dim: #23384a;
+    --radius: 3px;
+    --font-display: 'Space Grotesk', 'Century Gothic', 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+  }
+
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 34px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 34px),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    min-height: 100vh;
+  }
+
+  ::selection{ background: var(--amber); color:#1a1a1a; }
+
+  a{ color: inherit; }
+
+  /* ---------- layout shell ---------- */
+  #app{ max-width: 1360px; margin: 0 auto; padding: 22px 26px 60px; }
+
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; gap:20px;
+    padding-bottom:18px; margin-bottom:20px;
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:14px; }
+  .brand-mark{
+    font-family: var(--font-mono); font-weight:600; font-size:13px; letter-spacing:0.14em;
+    color: var(--bg); background: var(--amber);
+    padding: 7px 9px; border-radius: 2px;
+    box-shadow: 0 0 0 1px rgba(0,0,0,0.25) inset;
+  }
+  .brand-text h1{
+    font-family: var(--font-display); font-weight:600; font-size:20px; margin:0; letter-spacing:-0.01em;
+  }
+  .brand-text p{
+    font-family: var(--font-mono); font-size:11.5px; color: var(--text-dim); margin:3px 0 0; letter-spacing:0.03em;
+  }
+
+  .topbar-actions{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .source-status{
+    font-family: var(--font-mono); font-size:11px; color: var(--text-dim);
+    border:1px dashed var(--border); padding:7px 10px; border-radius: var(--radius);
+    display:flex; align-items:center; gap:7px;
+    max-width: 320px;
+  }
+  .source-status .dot{ width:6px; height:6px; border-radius:50%; background:var(--teal); flex:none; box-shadow:0 0 6px var(--teal); }
+  .source-status.is-custom .dot{ background:var(--amber); box-shadow:0 0 6px var(--amber); }
+  .source-status span.label{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .upload-btn, .ghost-btn{
+    font-family: var(--font-mono); font-size:11.5px; letter-spacing:0.04em; font-weight:500;
+    padding: 9px 14px; border-radius: var(--radius); cursor:pointer;
+    display:inline-flex; align-items:center; gap:8px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    transition: border-color .15s ease, background .15s ease;
+  }
+  .upload-btn:hover, .ghost-btn:hover{ border-color: var(--amber); background: var(--panel-3); }
+  .upload-btn{ background: var(--amber); color:#1a1408; border-color: var(--amber); font-weight:600; }
+  .upload-btn:hover{ filter: brightness(1.08); background: var(--amber); }
+  .ghost-btn{ background: transparent; }
+
+  /* ---------- hero strip ---------- */
+  .hero-strip{
+    display:grid; grid-template-columns: repeat(5, 1fr); gap:12px; margin-bottom: 22px;
+  }
+  .hero-tile{
+    position:relative; background: var(--panel); border:1px solid var(--border); border-radius: var(--radius);
+    padding: 16px 16px 14px;
+    background-image: linear-gradient(180deg, rgba(255,255,255,0.02), transparent 40%);
+  }
+  .hero-tile::before, .hero-tile::after{
+    content:""; position:absolute; width:7px; height:7px; border: 1px solid var(--text-faint); opacity:.55;
+  }
+  .hero-tile::before{ top:5px; left:5px; border-right:none; border-bottom:none; }
+  .hero-tile::after{ bottom:5px; right:5px; border-left:none; border-top:none; }
+  .hero-tile .h-label{ font-family: var(--font-mono); font-size:10px; letter-spacing:0.08em; color: var(--text-dim); text-transform:uppercase; }
+  .hero-tile .h-value{ font-family: var(--font-display); font-size:30px; font-weight:600; margin-top:8px; letter-spacing:-0.02em; }
+  .hero-tile .h-sub{ font-family: var(--font-mono); font-size:10.5px; color: var(--text-faint); margin-top:5px; }
+  .hero-tile.status-good .h-value{ color: var(--teal); }
+  .hero-tile.status-warn .h-value{ color: var(--amber); }
+  .hero-tile.status-bad .h-value{ color: var(--red); }
+
+  /* ---------- tabs ---------- */
+  .tabs{
+    display:flex; align-items:flex-end; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    margin-bottom:0; border-bottom: 1px solid var(--border-soft); padding-bottom:0;
+  }
+  .tabs-main{ display:flex; gap:4px; flex-wrap:wrap; }
+  .tab-btn{
+    font-family: var(--font-mono); font-size:11.5px; letter-spacing:0.03em;
+    padding: 10px 14px; cursor:pointer; color: var(--text-dim); background:transparent; border:none;
+    border-bottom: 2px solid transparent; margin-bottom:-1px;
+  }
+  .tab-btn:hover{ color: var(--text); }
+  .tab-btn.active{ color: var(--amber); border-bottom-color: var(--amber); }
+  .tab-btn.financial-btn{
+    color: var(--bg); background: var(--teal); border-radius: var(--radius) var(--radius) 0 0;
+    border-bottom: 2px solid var(--teal); font-weight:600; padding: 10px 16px;
+  }
+  .tab-btn.financial-btn:hover{ filter: brightness(1.1); color: var(--bg); }
+  .tab-btn.financial-btn.active{ background: var(--amber); border-bottom-color: var(--amber); color: #1a1408; }
+
+  .filter-bar{
+    display:none; align-items:center; gap:12px; flex-wrap:wrap;
+    padding: 10px 4px; margin-bottom: 18px; border-bottom: 1px dashed var(--border-soft);
+    font-family: var(--font-mono); font-size:11.5px; color: var(--text-dim);
+  }
+  .filter-bar .filter-label{ text-transform:uppercase; letter-spacing:.06em; font-size:10px; color: var(--text-faint); }
+  .month-select{
+    background: var(--panel-2); color: var(--text); border:1px solid var(--border); border-radius: var(--radius);
+    padding:6px 10px; font-family: var(--font-mono); font-size:11.5px; cursor:pointer;
+  }
+  .filter-bar .filter-hint{ color: var(--text-faint); }
+  .filter-bar .filter-hint a{ color: var(--amber); text-decoration:none; }
+  .filter-bar .filter-hint a:hover{ text-decoration:underline; }
+
+  /* ---------- panels/cards ---------- */
+  .panel{
+    background: var(--panel); border:1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .panel + .panel{ margin-top:16px; }
+  .panel-head{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+  .panel-head h2{ font-family: var(--font-display); font-size:15px; margin:0; font-weight:600; }
+  .panel-head .note{ font-family: var(--font-mono); font-size:10.5px; color: var(--text-faint); }
+
+  .grid-2{ display:grid; grid-template-columns: 1.3fr 1fr; gap:16px; }
+  .grid-3{ display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; }
+  .grid-4{ display:grid; grid-template-columns: repeat(4, 1fr); gap:14px; }
+  @media (max-width: 980px){ .grid-2, .grid-3, .grid-4{ grid-template-columns: 1fr; } .hero-strip{ grid-template-columns: repeat(2,1fr); } }
+
+  .stat-card{
+    border:1px solid var(--border-soft); border-radius: var(--radius); padding:14px 14px;
+    background: var(--panel-2);
+  }
+  .stat-card .s-label{ font-family: var(--font-mono); font-size:10px; color:var(--text-dim); letter-spacing:.06em; text-transform:uppercase; }
+  .stat-card .s-value{ font-family: var(--font-display); font-size:22px; font-weight:600; margin-top:6px; }
+  .stat-card .s-sub{ font-family: var(--font-mono); font-size:10.5px; color:var(--text-faint); margin-top:4px; }
+
+  canvas{ max-width:100%; }
+  .chart-box{ position:relative; }
+
+  /* ---------- tables ---------- */
+  .table-wrap{ overflow-x:auto; border:1px solid var(--border-soft); border-radius: var(--radius); }
+  table{ border-collapse: collapse; width:100%; font-size:12px; }
+  thead th{
+    text-align:left; font-family: var(--font-mono); font-weight:600; font-size:10.5px; letter-spacing:.04em;
+    text-transform:uppercase; color: var(--text-dim); background: var(--panel-2);
+    padding: 9px 10px; border-bottom: 1px solid var(--border); white-space:nowrap; position:sticky; top:0;
+  }
+  tbody td{ padding: 8px 10px; border-bottom: 1px solid var(--border-soft); white-space:nowrap; color:var(--text); }
+  tbody tr:hover{ background: rgba(255,255,255,0.02); }
+  .table-scroll{ max-height: 420px; overflow-y:auto; }
+  td.num, th.num{ text-align:right; font-family: var(--font-mono); }
+
+  .badge{
+    display:inline-block; font-family: var(--font-mono); font-size:10.5px; padding:2px 7px; border-radius:2px;
+    border:1px solid transparent;
+  }
+  .badge.good{ color: var(--teal); background: var(--teal-dim); border-color: rgba(73,178,142,0.35); }
+  .badge.warn{ color: var(--amber); background: var(--amber-dim); border-color: rgba(232,163,61,0.35); }
+  .badge.bad{ color: var(--red); background: var(--red-dim); border-color: rgba(214,96,77,0.35); }
+  .badge.neutral{ color: var(--text-dim); background: var(--panel-3); border-color: var(--border); }
+
+  .bar-track{ width:80px; height:6px; background: var(--panel-3); border-radius:3px; overflow:hidden; display:inline-block; vertical-align:middle; margin-right:8px; }
+  .bar-fill{ height:100%; background: var(--teal); }
+  .bar-fill.warn{ background: var(--amber); }
+  .bar-fill.bad{ background: var(--red); }
+
+  .kpi-person-card{ border:1px solid var(--border-soft); border-radius: var(--radius); background: var(--panel-2); margin-bottom:14px; }
+  .kpi-person-head{ display:flex; justify-content:space-between; align-items:center; padding:12px 16px; border-bottom:1px solid var(--border-soft); }
+  .kpi-person-head .name{ font-family: var(--font-display); font-size:15px; font-weight:600; }
+  .kpi-person-head .score{ font-family: var(--font-mono); font-size:16px; font-weight:600; }
+
+  footer{ margin-top: 30px; padding-top: 16px; border-top:1px solid var(--border-soft); font-family: var(--font-mono); font-size:10.5px; color: var(--text-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+
+  #toast{
+    position:fixed; bottom:20px; right:20px; z-index:50;
+    font-family: var(--font-mono); font-size:12px;
+    display:flex; flex-direction:column; gap:8px;
+  }
+  .toast-item{
+    background: var(--panel-3); border:1px solid var(--border); border-left:3px solid var(--teal);
+    padding:10px 14px; border-radius: var(--radius); max-width:340px; box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    animation: slidein .2s ease;
+  }
+  .toast-item.err{ border-left-color: var(--red); }
+  @keyframes slidein{ from{ transform: translateY(8px); opacity:0; } to{ transform:none; opacity:1; } }
+
+  .empty-note{ font-family: var(--font-mono); font-size:11.5px; color: var(--text-faint); padding: 20px 4px; }
+
+  h3.subhead{ font-family: var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-dim); margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">RMD</span>
+      <div class="brand-text">
+        <h1>Operations Console</h1>
+        <p id="brandSub">RETAIL MANAGEMENT DEPT. &mdash; BUTTERFLY GROUP</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div class="source-status" id="sourceStatus"><span class="dot"></span><span class="label" id="sourceLabel">Sample data · Dashboard-RMD_V1_1.xlsx</span></div>
+      <label class="upload-btn" for="fileInput">&#8593; Import workbook
+        <input type="file" id="fileInput" accept=".xlsx,.xls" hidden />
+      </label>
+      <button class="ghost-btn" id="resetBtn" type="button">Reset to sample</button>
+    </div>
+  </header>
+
+  <section class="hero-strip" id="heroStrip"></section>
+
+  <nav class="tabs" id="tabs"></nav>
+  <div class="filter-bar" id="filterBar"></div>
+
+  <main id="tabContent"></main>
+
+  <footer>
+    <span id="footerLeft">RMD Operations Console &middot; built for showroom &amp; facilities tracking</span>
+    <span id="footerRight"></span>
+  </footer>
+
+</div>
+
+<div id="toast"></div>
+
+<script id="embedded-data" type="application/json">{"RMD Team KPI": [["Mithu", null, null, null, null, null, null, null, null], ["Department", "KPI", "Weightage %", "Task Tgt Vs Ach%", "KPI Score", "KPI Score %", "Parametre", "Target of KPI", "Purpose"], ["Asset Management", "% Control Renewal Cost YoY", 20, -0.03227571554798761, 20, 1, "Slab (10%<=10, 7%<=15, 5%<=20)", "<10% on avg", "Financial Control"], [null, "#Renewal Done withing the timeline", 20, 0.875, 17.5, 0.875, null, "ACH out of TGT", "Increase efficiency of  showroom operations"], ["Retail Management", "#Renovation Done withing the timeline", 15, 1, 15, 1, null, "ACH out of TGT", "Financial Control & increase efficiency"], [null, "#Retail maintained display plan", 20, 1, 20, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", 0.8, "Increase efficiency of  showroom operations"], [null, "#Maintanance job done within timeline", 15, 0.9849906191369606, 14.77485928705441, 0.9849906191369606, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Improve operation efficiency"], [null, "#Retail visit ", 10, 1.4228571428571428, 10, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Indicate operation effectiveness"], [null, null, 100, null, 97.27485928705441, 0.9727485928705442, null, null, null], [null, null, null, null, null, null, null, null, null], ["Arif", null, null, null, null, null, null, null, null], ["Department", "KPI", "Weightage %", "Task Tgt Vs Ach%", "KPI Score", "KPI Score %", "Parametre", "Target of KPI", "Purpose"], ["Asset Management", "% Control Renewal Cost YoY", 20, -0.5560846692762222, 20, 1, "Slab (10%<=10, 7%<=15, 5%<=20)", "<10% on avg", "Financial Control"], [null, "#Renewal Done withing the timeline", 20, 0.9230769230769231, 18.461538461538463, 0.9230769230769231, null, "ACH out of TGT", "Increase efficiency of  showroom operations"], ["Retail Management", "#Renovation Done withing the timeline", 15, 1, 15, 1, null, "ACH out of TGT", "Financial Control & increase efficiency"], [null, "#Retail maintained display plan", 20, 0.9859154929577465, 19.718309859154928, 0.9859154929577464, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", 0.8, "Increase efficiency of  showroom operations"], [null, "#Maintanance job done within timeline", 15, 0.970919324577861, 14.563789868667916, 0.9709193245778611, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Improve operation efficiency"], [null, "#Retail visit ", 10, 1.2868217054263567, 10, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Indicate operation effectiveness"], [null, null, 100, null, 97.7436381893613, 0.977436381893613, null, null, null], [null, null, null, null, null, null, null, null, null], ["Minhaj", null, null, null, null, null, null, null, null], ["Department", "KPI", "Weightage %", "Task Tgt Vs Ach%", "KPI Score", "KPI Score %", "Parametre", "Target of KPI", "Purpose"], ["Asset Management", "% Control Renewal Cost YoY", 20, -0.21176072719639383, 20, 1, "Slab (10%<=10, 7%<=15, 5%<=20)", "<10% on avg", "Financial Control"], [null, "#Renewal Done withing the timeline", 20, 0.7857142857142857, 15.714285714285714, 0.7857142857142857, null, "ACH out of TGT", "Increase efficiency of  showroom operations"], ["Retail Management", "#Renovation Done withing the timeline", 15, 1, 15, 1, null, "ACH out of TGT", "Financial Control & increase efficiency"], [null, "#Retail maintained display plan", 20, 1, 20, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", 0.8, "Increase efficiency of  showroom operations"], [null, "#Maintanance job done within timeline", 15, 0.8450363196125908, 12.675544794188863, 0.8450363196125908, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Improve operation efficiency"], [null, "#Retail visit ", 10, 1.6260162601626016, 10, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Indicate operation effectiveness"], [null, null, 100, null, 93.38983050847459, 0.9338983050847459, null, null, null], [null, null, null, null, null, null, null, null, null], ["Monirul", null, null, null, null, null, null, null, null], ["Department", "KPI", "Weightage %", "Task Tgt Vs Ach%", "KPI Score", "KPI Score %", "Parametre", "Target of KPI", "Purpose"], ["Materials", "#Training Material Developed", 20, 1, 0.2, 1, "Above weightage: capped; below weightage: actual.", "ACH out of TGT", "Support training understanding and reinforce learning through follow-up activities"], ["T&D", "#Sales Team Training", 40, 1, 0.4, 1, "Above weightage: capped; below weightage: actual.", "ACH out of TGT", "Develop sales competencies through structured training, coaching, and skill-building."], [null, "#Back Office Training", 5, 1.1578947368421053, 0.06, 1.1578947368421053, "Above weightage: capped; below weightage: actual.", "ACH out of TGT", "Build product expertise and strengthen customer handling skills."], [null, "#Manpower Trained", 5, 0.8971428571428571, 0.04, 0.8971428571428571, "Above weightage: capped; below weightage: actual.", "ACH out of TGT", "Prepare high-potential employees for advancement through training, coaching, and skill development."], ["Evaluation", "Post Training Evaluation (No of manpower development tgt vs ach)", 30, 0.9294117647058824, 0.28, 0.9294117647058824, null, "\u2022Target for \"Advanced\" was increased from 45% to 50%; achieved 54%.\n\u2022Target for \"Excellent\" was increased from 20% to 25%; achieved 19%.\n\u2022Target for \"Developing\" was reduced from 40% to 30%; achieved 11%.\n\u2022Target for \"Poor\" was reduced from 20% to 18%; achieved 15%.", "Regularly assess performance, identify gaps, and implement development plans."], [null, null, 100, null, 0.98, 0.9815754091110128, null, null, null], ["Team", null, null, null, null, null, null, null, null], ["Department", "KPI", "Weightage %", "Task Tgt Vs Ach%", "KPI Score", "KPI Score %", "Parametre", "Target of KPI", "Purpose"], ["Asset Management", "% Control Renewal Cost YoY", 15, 0.1458516840754143, 15, 1, "Slab (10%<=10, 7%<=15, 5%<=20)", "<10% on avg", "Financial Control"], [null, "#Renewal Done within the timeline", 15, 0.8571428571428571, 15, 1, null, "ACH out of TGT", "Increase efficiency of  showroom operations"], ["Retail Management", "#Renovation Done within the timeline", 15, 0.9444444444444444, 14.166666666666666, 0.9444444444444444, null, "ACH out of TGT", "Financial Control & increase efficiency"], [null, "#Retail maintained display plan", 20, 1, 20, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", 0.8, "Increase efficiency of  showroom operations"], [null, "#Maintanance job done within timeline", 15, 0.8656716417910447, 12.985074626865671, 0.8656716417910447, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Improve operation efficiency"], [null, "#Retail visit ", 10, 1.6260162601626016, 10, 1, "Slab (80%>=100%, 70%>=75%, 60%>=50%)", "ACH out of TGT", "Indicate operation effectiveness"], [null, "% of team's efficiancy by achieving KPI", 10, 1, 10, 1, "Team KPI Score =>98%, 100%, Actual ", null, "Enhancement of team performance"], [null, null, 100, null, 97, 0.97, null, null, null]], "Renovation": [[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, "Total", 80000000, 31469967, 0.3933745875, null, null, null, 31, null, null, null, null, null, 0, null, null], ["Suffix", "RMO", "Showroom Type", "Type of Renovation", "Budget", "Utilized", "Percentage", "Start Date", "Deadline", "Compete Date", "Performance", "Status", "PR", "PO", "GRN", "Reused Furniture Value", "Reused Furniture Qty", "Reused Furniture Details", "Remarks"], ["DNP", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1727669, 0.6910676, "2026-01-11 00:00:00", "2026-01-27 00:00:00", "2026-01-27 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["TKN", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1034714, 0.4138856, "2026-02-02 00:00:00", "2026-02-18 00:00:00", "2026-02-18 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["PLB", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1099622, 0.4398488, "2026-01-12 00:00:00", "2026-01-22 00:00:00", "2026-01-22 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["GDG", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1352343, 0.5409372, "2026-01-23 00:00:00", "2026-01-31 00:00:00", "2026-01-31 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["DKN", "Md. Mithu Mia", "Existing", "Full Renovation", 2500000, 1143658, 0.4574632, "2025-12-08 00:00:00", "2025-12-28 00:00:00", "2025-12-28 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["SYT", "Md. Monirul Islam", "Existing", "Full Renovation", 2500000, 1112298, 0.4449192, "2026-02-02 00:00:00", "2026-02-15 00:00:00", "2026-02-15 00:00:00", "Meet Deadline", "Done", 3000020397, 5600002654, 5001376847, null, null, null, null], ["RSR", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1382061, 0.5528244, "2026-02-27 00:00:00", "2026-03-10 00:00:00", "2026-03-10 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["CHM", "Arif Hasan", "Brand New", "Full Renovation", 2500000, 1547640, 0.619056, "2026-06-04 00:00:00", "2026-07-04 00:00:00", "2026-07-04 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["DPM", "Arif Hasan", "Existing", "Full Renovation", 2500000, 1466895, 0.586758, "2026-07-06 00:00:00", null, null, null, "On Progress", null, null, null, null, null, null, null], ["STR", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1678950, 0.67158, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["KLJ", "Md. Mithu Mia", "Existing", "Full Renovation", 2500000, 1093442, 0.4373768, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["MGR", "Md. Mithu Mia", "Existing", "Full Renovation", 2500000, 1299060, 0.519624, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["BHK", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 0, 0, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["CPT", "Arif Hasan", "Existing", "Partial Renovation", 2500000, 889941, 0.3559764, "2025-12-12 00:00:00", "2025-12-22 00:00:00", "2025-12-22 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["PBN", "Arif Hasan", "Existing", "Partial Renovation", 2500000, 225835, 0.090334, "2025-02-01 00:00:00", "2026-02-24 00:00:00", "2026-02-24 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["DMB", "Md. Mithu Mia", "Existing", "Partial Renovation", 2500000, 530018, 0.2120072, "2025-09-22 00:00:00", "2025-10-15 00:00:00", "2025-10-15 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["CHY", "Arif Hasan", "Existing", "Partial Renovation", 2500000, 1156239, 0.4624956, "2026-02-14 00:00:00", "2026-02-25 00:00:00", "2026-02-25 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["LXR", "Arif Hasan", "Existing", "Partial Renovation", 2500000, 934541, 0.3738164, "2026-02-07 00:00:00", "2026-02-20 00:00:00", "2026-02-20 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["DZT", "Arif Hasan", "Existing", "Partial Renovation", 2500000, 591077, 0.2364308, "2025-12-25 00:00:00", "2026-02-09 00:00:00", "2026-02-09 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["DRP", "Md. Mithu Mia", "Existing", "Partial Renovation", 2500000, 769937, 0.3079748, "2025-12-04 00:00:00", "2025-12-12 00:00:00", "2025-12-12 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["NBG", "Md. Mithu Mia", "Existing", "Partial Renovation", 2500000, 0, 0, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["PPR", "Md. Mithu Mia", "Existing", "Partial Renovation", 2500000, 0, 0, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["MBR", "Md. Monirul Islam", "Existing", "Partial Renovation", 2500000, 970062, 0.3880248, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["KDA", "Md. Mithu Mia", "Existing", "Partial Renovation", 2500000, 0, 0, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["RPC", "Minhaj-Ull-Alam", "Existing", "Partial Renovation", 2500000, 0, 0, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["PCR", "Minhaj-Ull-Alam", "Existing", "Partial Renovation", 2500000, 1203920, 0.481568, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["RSB", "Minhaj-Ull-Alam", "Existing", "Partial Renovation", 2500000, 288860, 0.115544, "00:00:00", "00:00:00", "00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["SGJ", "Arif Hasan", "Existing", "Full Renovation", 2500000, 1041546, 0.4166184, "2025-11-15 00:00:00", "2025-12-03 00:00:00", "2025-12-03 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["HSJ", "Md. Monirul Islam", "Existing", "Full Renovation", 2500000, 1516019, 0.6064076, "2025-12-20 00:00:00", "2026-01-05 00:00:00", "2026-01-05 00:00:00", "Meet Deadline", "On Progress", 3000020480, 5600002650, 5001364035, null, null, null, null], ["JBS", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1536310, 0.614524, "2026-02-05 00:00:00", "2026-02-17 00:00:00", "2026-02-17 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["MRD", "Minhaj-Ull-Alam", "Existing", "Full Renovation", 2500000, 1689700, 0.67588, "2025-12-20 00:00:00", "2026-01-05 00:00:00", "2026-01-05 00:00:00", "Meet Deadline", "On Progress", null, null, null, null, null, null, null], ["MPR", "Arif Hasan", "Existing", "Full Renovation", 2500000, 2187610, 0.875044, "2026-07-13 00:00:00", null, null, null, "On Progress", null, null, null, null, null, null, null], ["SYT", "Md. Monirul Islam", "Existing", "Full Renovation", null, null, " ", "2026-02-02 00:00:00", "2026-02-15 00:00:00", "2026-02-15 00:00:00", "Meet Deadline", "Done", 3000021685, 5600002742, 5001381918, null, null, null, "Additional Renovation Work"]], "Maintenance": [[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, 2, "Total", 46200, 46200, 1, null, null, null, null, null, null, null], ["Suffix", "RMO", "Occurred", "Category", "Job Details", "Qty", "Deadline", "Complete Date", "Performance", "Assignee", "Budget", "Utilized", "Percentage", "Ticket no", "PR", "PO", "GRN", "Status", "Remarks", "Brand"], ["HBN", "Md. Monirul Islam", "2026-05-06 00:00:00", "IPS Battery", "New", 1, "2026-07-10 00:00:00", "2026-07-05 00:00:00", "Meet Deadline", "RMD", 23100, 23100, 1, null, "3000021820", null, null, "Done", "IPS Battery HPD-165", "Hamko"], ["SYT", "Md. Monirul Islam", "2026-02-24 00:00:00", "IPS Battery", "New", 1, "2026-07-06 00:00:00", "2026-07-06 00:00:00", "Meet Deadline", "SCM", 23100, 23100, 1, null, 3000021098, 5600002702, 5001364074, "Done", "IPS Battery HPD-165", "Hamko"]], "Renewal": [[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "Obtained %", 0.8], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, "On Time", 28], [null, null, null, null, null, null, 52195000, 57416580, 0.1000398505603985, 3228460, 3847238, 0.1916635175904301, 0.1458516840754143, null, null, "Total", 35], [null, "SN", "Suffix", "Category (showroom/godown)", "RMO", "Status", "Previous Advance", "New Advance", "% increase", "Previous Rent", "New Rent", "% increase", "Average Calculation", "Remarks", "Last date of deed validity", "Done (Date)", "Evaluation"], [null, 1, "RSB", "Showroom", null, null, "-   ", " -   ", 0, "-   ", " -   ", 0, 0, null, "2025-09-30 00:00:00", "2025-09-28 00:00:00", "Meet Deadline"], [null, 2, "RWH", "Godown", null, null, 1000000, " -   ", 0, 306900, 164785, -0.46306614532420987, -0.23153307266210493, null, "2025-09-28 00:00:00", "2025-10-09 00:00:00", "Failed Deadline"], [null, 3, "RBS", "Showroom", null, null, "-", "-", 0, 63150, 60000, -0.0498812351543943, -0.02494061757719715, null, "2025-06-30 00:00:00", "2026-02-01 00:00:00", "Failed Deadline"], [null, 4, "GBA", "Showroom", null, null, "-", "-", 0, 63618, 94227, 0.4811374139394511, 0.24056870696972554, null, "2025-09-30 00:00:00", "2025-09-28 00:00:00", "Meet Deadline"], [null, 5, "STR", "Showroom", null, null, 1000000, 1000000, 0, 17250, 40000, 1.318840579710145, 0.6594202898550725, null, "2026-04-01 00:00:00", "2026-01-10 00:00:00", "Meet Deadline"], [null, 6, "PCR", "Showroom", null, null, 2000000, 3000000, 0.5, 30000, 48000, 0.6, 0.55, null, "2025-11-30 00:00:00", "2025-11-03 00:00:00", "Meet Deadline"], [null, 7, "BRJ", "Showroom", null, null, 2500000, 1416580, -0.433368, 29782, 29782, 0, -0.216684, null, "2031-01-31 00:00:00", "2025-11-05 00:00:00", "Meet Deadline"], [null, 8, "BSR", "Showroom", null, null, 1500000, "-", 0, 55000, 72000, 0.3090909090909091, 0.15454545454545454, null, "2026-06-30 00:00:00", "2026-01-10 00:00:00", "Meet Deadline"], [null, 9, "MRD", "Showroom", null, null, 4000000, 3000000, -0.25, 63500, 130000, 1.047244094488189, 0.39862204724409445, null, "2028-04-30 00:00:00", "2025-11-27 00:00:00", "Meet Deadline"], [null, 10, "JBS", "Showroom", null, null, 0, 4500000, 0, 75000, 70000, -0.06666666666666667, -0.03333333333333333, null, "2023-05-31 00:00:00", "2025-07-05 00:00:00", "Failed Deadline"], [null, 11, "KAP", "Showroom", null, null, 2500000, 3000000, 0.2, 22900, 40000, 0.7467248908296943, 0.4733624454148472, null, "2025-07-31 00:00:00", "2025-06-16 00:00:00", "Meet Deadline"], [null, 12, "KGJ", "Showroom", null, null, 500000, 1500000, 2, 37000, 75000, 1.027027027027027, 1.5135135135135136, null, "2025-08-31 00:00:00", "2025-04-30 00:00:00", "Meet Deadline"], [null, 13, "NTR", "Showroom", null, null, 2500000, 3000000, 0.2, 70230, 93640, 0.3333333333333333, 0.26666666666666666, null, "2025-09-30 00:00:00", "2025-09-29 00:00:00", "Meet Deadline"], [null, 14, "DAP", "Showroom", null, null, 3000000, 0, -1, 0, 100000, 0, -0.5, null, "2026-07-30 00:00:00", "2026-07-14 00:00:00", "Meet Deadline"], [null, 15, "HAJ", "Showroom", null, null, 2540000, 0, -1, 90000, 125000, 0.3888888888888889, -0.3055555555555556, null, "2025-05-31 00:00:00", "2025-05-13 00:00:00", "Meet Deadline"], [null, 16, "HAJ", "Godown", null, null, 0, 0, 0, 11000, 16000, 0.45454545454545453, 0.22727272727272727, null, "2025-07-01 00:00:00", "2025-07-01 00:00:00", "Failed Deadline"], [null, 17, "CPR", "Showroom", null, null, 2500000, 1500000, -0.4, 165000, 25400, -0.8460606060606061, -0.623030303030303, null, "2025-08-01 00:00:00", "2025-06-16 00:00:00", "Meet Deadline"], [null, 18, "CNB", "Showroom", null, null, 1500000, 0, -1, 334180, 303800, -0.09090909090909091, -0.5454545454545454, null, "2025-05-31 00:00:00", "2025-02-12 00:00:00", "Meet Deadline"], [null, 19, "DMR", "Showroom", null, null, 2000000, 3000000, 0.5, 160000, 187000, 0.16875, 0.334375, null, "2025-07-30 00:00:00", "2025-02-12 00:00:00", "Meet Deadline"], [null, 20, "SGJ", "Showroom", null, null, 2000000, 2500000, 0.25, 42000, 55000, 0.30952380952380953, 0.27976190476190477, null, "2029-06-30 00:00:00", "2025-10-15 00:00:00", "Meet Deadline"], [null, 21, "CXM", "Showroom", null, null, 2000000, 0, -1, 84000, 92500, 0.10119047619047619, -0.4494047619047619, null, "2025-08-31 00:00:00", "2025-08-26 00:00:00", "Meet Deadline"], [null, 22, "DPM", "Showroom", null, null, 500000, 5000000, 9, 36000, 310000, 7.611111111111111, 8.305555555555555, null, "2026-02-25 00:00:00", "2026-02-05 00:00:00", "Meet Deadline"], [null, 23, "DAM", "Showroom", null, null, 2500000, 6000000, 1.4, 103840, 216000, 1.0801232665639446, 1.2400616332819723, null, "2025-08-31 00:00:00", "2025-07-25 00:00:00", "Meet Deadline"], [null, 24, "CHM", "Showroom", null, null, 0, 3000000, 0, 0, 90000, 0, 0, null, "-", "2026-03-20 00:00:00", "Meet Deadline"], [null, 25, "MDP", "Showroom", null, null, 1000000, 2000000, 1, 35000, 50000, 0.42857142857142855, 0.7142857142857143, null, "2026-11-30 00:00:00", "-", "Failed Deadline"], [null, 26, "TNG", "Showroom", null, null, 2500000, 0, -1, 70000, 90000, 0.2857142857142857, -0.35714285714285715, null, "2026-02-28 00:00:00", "2026-02-20 00:00:00", "Meet Deadline"], [null, 27, "DPM", "Showroom", null, null, 0, 5000000, 0, 300000, 90000, -0.7, -0.35, null, "-", "-", "Failed Deadline"], [null, 28, "DBN", "Showroom", null, null, 2000000, 1000000, -0.5, 51750, 97000, 0.8743961352657005, 0.18719806763285024, null, "2027-10-31 00:00:00", "2025-10-26 00:00:00", "Meet Deadline"], [null, 29, "NRL", "Godown", null, null, 55000, 0, -1, 7000, 14000, 1, 0, "Landowner Change", "2025-11-30 00:00:00", "2025-10-20 00:00:00", "Meet Deadline"], [null, 30, "JSR", "Showroom", null, null, 600000, 0, -1, 60000, 72000, 0.2, -0.4, null, "2025-09-30 00:00:00", "2025-10-27 00:00:00", "Failed Deadline"], [null, 31, "KDC", "Showroom", null, null, 1000000, 500000, -0.5, 144360, 202104, 0.4, -0.04999999999999999, "Only Security Money", "2025-10-16 00:00:00", "2025-10-07 00:00:00", "Meet Deadline"], [null, 32, "DDA", "Showroom", null, null, 1000000, 500000, -0.5, 65000, 83000, 0.27692307692307694, -0.11153846153846153, "Only Security Money", "2025-12-31 00:00:00", "2025-12-21 00:00:00", "Meet Deadline"], [null, 33, "DNS", "Showroom", null, null, 2000000, 0, -1, 350000, 370000, 0.05714285714285714, -0.4714285714285714, null, "2026-01-31 00:00:00", "2025-12-23 00:00:00", "Meet Deadline"], [null, 34, "DNJ", "Showroom", null, null, 2000000, 3000000, 0.5, 90000, 110000, 0.2222222222222222, 0.3611111111111111, "Landowner Change", "2029-01-31 00:00:00", "2026-04-16 00:00:00", "Meet Deadline"], [null, 35, "DJA", "Showroom", null, null, 4000000, 4000000, 0, 195000, 231000, 0.18461538461538463, 0.09230769230769231, null, "2026-06-30 00:00:00", "2026-06-28 00:00:00", "Meet Deadline"]], "Asset Mgt.": [[null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null], [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, 0], ["Suffix", "Category", "Vendor Code", "Receiving Bank Routing No", "Beneficiary Bank Account  No", "Advance Paid", "Advance Remaining", "Advance Deduction (Per Month)", "Current Rental", "VDS Amount", "TDS 10%", "Service Charge", "Net Payable", "Receiver Name/Acount Name", "Mobile", "RM Officer", "Email-1", "Email-2", "Text", "Remarks", "Starting Date", "Ending Date", "Expire Within"], ["BLK", "Showroom", 2199, "095260918", "1241420000456", 0, 0, 0, 31579, 4736.849999999999, 3157.9, null, 28421.1, "Farida Bakht", "01713-335629", "Md. Monirul Islam", "blk@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_BLK_SW", null, "2023-03-01 00:00:00", "2028-02-28 00:00:00", "19 Months Left"], ["BLT", "Showroom", 182, "090670224", 17611011116, 0, 0, 0, 8785, 1317.75, 0, 700, 9485, "S.K. Textile", "01713-335629", "Md. Monirul Islam", "BLT@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_BLT_SW", "Night Guard Bill 500/- & Water Bill 200/-", "2007-05-01 00:00:00", null, null], ["BRA", "Showroom", 3129, "205120448", "0012100003208", 1500000, 1100000, 10000, 55000, 8250, 5500, null, 39500, "Md.zaidul haq", "01713-335629", "Md. Monirul Islam", "bra@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_BRA_SW", null, "2023-03-01 00:00:00", "2028-02-28 00:00:00", "19 Months Left"], ["BRA", "Godown", 3129, "205120448", "0012100003208", 0, 0, 0, 15000, 2250, 1500, null, 13500, "Md.zaidul haq", "01713-335629", "Md. Monirul Islam", "bra@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_BRA_GD", null, "2023-03-01 00:00:00", "2028-02-28 00:00:00", "19 Months Left"], ["DBL", "Showroom", 2320, 135270071, "0100015580261", 800000, 800000, 13333, 95000, 14250, 9500, null, 72167, "1 Sahida Khatun 2 Hamida Maksur", "01713-335629", "Md. Monirul Islam", "dbl@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_DBL_SW", null, "2026-07-01 00:00:00", "2028-06-30 00:00:00", "23 Months Left"], ["DLB", "Showroom", 2151, "200273853", "5520002023616", 1500000, 387500, 12500, 67600, 10140, 6760, null, 48340, "Dhaka Central Girls High School", "01713-335629", "Md. Monirul Islam", "dlb@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_DLB_SW", null, "2019-02-01 00:00:00", "2029-01-31 00:00:00", "30 Months Left"], ["DLB", "Godown", 3753, 120275052, "220160400812", 0, 0, 0, 22000, 3300, 2200, null, 19800, "Farida Akter", "01713-335629", "Md. Monirul Islam", "dlb@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_DLB_GD", null, "2025-06-01 00:00:00", "2028-05-31 00:00:00", "22 Months Left"], ["DSQ", "Showroom", 3714, "125273220", "6370200072417", 1000000, 574966, 8334, 82800, 12420, 8280, 2500, 68686, "Abdul Mazid", "01713-335629", "Md. Monirul Islam", "dsq@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_DSQ_SW", "Service Charge", "2022-04-01 00:00:00", "2032-03-31 00:00:00", "68 Months Left"], ["DSQ", "Godown", 3750, "090274004", "197151106045", 0, 0, 0, 14500, 2175, 1450, 0, 13050, "Mohammad Hanif", "01713-335629", "Md. Monirul Islam", "dsq@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_DSQ_GD", "Rent as per new contract", "2026-05-15 00:00:00", "2028-05-14 00:00:00", "21 Months Left"], ["HBN", "Showroom", 3124, "175360196", "3242901021942", 2700000, 472500, 22500, 50000, 7500, 5000, null, 22500, "Samsul Haque", "01713-335629", "Md. Monirul Islam", "hbn@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_HBN_SW", null, "2018-04-01 00:00:00", "2028-03-31 00:00:00", "20 Months Left"], ["HSJ", "Showroom", 4131, 120360617, "0170289700031", 1000000, 949996, 8334, 38000, 5700, 3800, null, 25866, "Abul Kashem Shiblu", "01713-335629", "Md. Monirul Islam", "hsj@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_HSJ_SW", null, "2026-01-15 00:00:00", "2036-01-14 00:00:00", "113 Months Left"], ["MBR", "Showroom", 2334, 225581188, "2102136755001", 2000000, 1200008, 33333, 62500, 9375, 6250, null, 22917, "Syed Nurur Rahman", "01713-335629", "Md. Monirul Islam", "mbr@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_MBR_SW", null, "2024-07-01 00:00:00", "2029-06-30 00:00:00", "35 Months Left"], ["SDG", "Godown", 3541, 195913552, "0061340067368", 0, 0, 0, 17000, 2550, 1700, null, 15300, "Labali Begum", "01713-335629", "Md. Monirul Islam", "sdg@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SDG_GD", null, "2025-09-01 00:00:00", "2028-08-31 00:00:00", "25 Months Left"], ["SDG", "Showroom", 3433, 190911096, "190312100099111", 1200000, 490000, 10000, 67200, 10080, 6720, null, 50480, "Nurjahan Bagum", "01713-335629", "Md. Monirul Islam", "sdg@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SDG_SW", null, "2020-08-01 00:00:00", "2030-07-31 00:00:00", "48 Months Left"], ["SGB", "Showroom", 2259, "125911540", "2200200709210", 500000, 425003, 8333, 35000, 5250, 3500, null, 23167, "Md. Sonafor Ali", "01713-335629", "Md. Monirul Islam", "sgb@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SGB_SW", null, "2025-10-01 00:00:00", "2030-09-30 00:00:00", "50 Months Left"], ["SML", "Showroom", 2107, 170910046, "3115213022119", 0, 0, 0, 40000, 6000, 4000, null, 36000, "Abul Kashem Mohammad Saleh & Abu Sultan Mohammad Idris", "01713-335629", "Md. Monirul Islam", "sml@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SML_SW", null, "2026-03-01 00:00:00", "2031-02-28 00:00:00", "55 Months Left"], ["SML", "Showroom", 2107, 170910046, "3115213022119", null, 0, null, null, null, null, null, 27000, "Arrear from increased rent for the month of March, April & May'26", "01713-335629", "Md. Monirul Islam", "sml@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SML_SW", null, "2026-03-01 00:00:00", "2031-02-28 00:00:00", "55 Months Left"], ["SML", "Godown", 2568, 170360612, "17611080005218", "                                     -  ", "#VALUE!", "                                                                   -  ", 22500, 3553, 2368, null, 67500, "Due for last 3 months, land ownership changed.", "01713-335629", "Md. Monirul Islam", "sml@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SML_SW", null, "2025-09-01 00:00:00", "2028-08-31 00:00:00", "25 Months Left"], ["SNJ", "Showroom", 2187, 200901125, "5910100014027", 500000, 491667, 8333, 50000, 7500, 5000, null, 36667, "Halima Mahbubul Hasan", "01713-335629", "Md. Monirul Islam", "snj@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SNJ_SW", null, "2026-06-01 00:00:00", "2031-05-31 00:00:00", "58 Months Left"], ["SSG", "Showroom", 3186, "060913553", "6301102091755001", 2500000, 520865, 20833, 108776, 16316.4, 10877.6, null, 77065.4, "Mst.Kairun Nessa", "01713-335629", "Md. Monirul Islam", "ssg@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SSG_SW", null, "2018-08-01 00:00:00", "2028-07-31 00:00:00", "24 Months Left"], ["SSG", "Godown", 4043, "060913553", "6301102507672001", null, 0, 0, 18500, 2775, 1850, 500, 17150, "Wecome To BBL-TBS", "01713-335629", "Md. Monirul Islam", "ssg@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SSG_GD", "Fixed Electricity Bill", "2024-07-01 00:00:00", "2027-06-30 00:00:00", "11 Months Left"], ["SYT", "Showroom", 2404, "035910194", "36030310041910", 0, 0, 0, 77656, 11648.4, 7765.6, null, 69890.4, "Rotan Kumar Ghose", "01713-335629", "Md. Monirul Islam", "syt@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SYT_SW", null, "2022-11-01 00:00:00", "2027-10-31 00:00:00", "15 Months Left"], ["SYT", "Godown", 4003, 175912478, "4136101023951", 15000, 15000, 0, 15790, 2368.5, 1579, null, 14211, "Md.Abdul Jalil", "01713-335629", "Md. Monirul Islam", "syt@butterfly-group.com", "rmd@butterfly-group.com", "Rent of June 26_SYT_GD", null, "2024-03-01 00:00:00", "2029-02-28 00:00:00", "31 Months Left"]], "Display Plan": [[null, "TV", null, null, null, null, "AC", null, null, null, "REF", null, null, null, "WME", null, null, null, 1], ["Suffix", "RMO", "Plan", "Target", "Actual", "% Maintained", "Plan", "Target", "Actual", "% Maintained", "Plan", "Target", "Actual", "% Maintained", "Plan", "Target", "Actual", "% Maintained", "Average"], ["TKN", "Minhaj", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["TKN", "Minhaj", "TS UHD 50C350NP", 1, 1, 1, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BD-142SG GD Sky Blue", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["TKN", "Minhaj", "BT QLED 43T1G", 1, 1, 1, "ECO+ RAC-18CR4R", 1, 1, 1, "ECO+ BCD-252 FL GD SPB-Blue 17 WB", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["TKN", "Minhaj", "TS HD Smart 32V35KP", 1, 1, 1, "ECO+ RAC-18CR4R", 1, 1, 1, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "SS WA10T5260BVUTL", 1, 1, 1, 1], ["TKN", "Minhaj", "LG SMART 32LQ636B", 1, 1, 1, "ECO+ RAC-22TR4RIN", 1, 1, 1, "ECO+ BCD-252 FL GD Magnolia Brown WB", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["TKN", "Minhaj", "ECO+ FHD SMART 43A33", 1, 1, 1, "ECO+ RAC-12DJ4EIN", 1, 1, 1, "ECO+ BD-198SG SKY BLUE", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", "TS UHD 43C350NP", 1, 1, 1, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BCD-235 FL GD Blue Line WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", "LG UHD 43UM7600P", 1, 1, 1, "BT RAC-24QHGINV", 1, 1, 1, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", "TS HD SMART 32V35MP", 1, 1, 1, "ECO+ RAC-12CR4R", 1, 1, 1, "ECO+ BCD-260 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", "LG SMART 32LQ636B", 1, 1, 1, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "ECO+ BCD-195 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Black RED Line WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-195 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Green", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD SPB Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RPBB BC", 1, 1, 1, null, null, null, 0, 1], ["TKN", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "BT QLED 55T1G", 1, 1, 1, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["DNP", "Minhaj", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "ECO+ BD-142SG GD Sky Blue", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["DNP", "Minhaj", "LG UHD 43UT8050", 1, 1, 1, "BT RAC-18QHGINV", 1, 1, 1, "ECO+ BCD-252 FL GD SPB-Blue 17 WB", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["DNP", "Minhaj", "ECO+ UHD 43T6", 1, 1, 1, "LG S3UQ18KL3BA", 1, 1, 1, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "SS WA10T5260BVUTL", 1, 1, 1, 1], ["DNP", "Minhaj", "BT QLED 43T1G", 1, 1, 1, "ECO+ RAC-12DJ4EIN", 1, 1, 1, "ECO+ BCD-252 FL GD Magnolia Brown WB", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["DNP", "Minhaj", "TS UHD 50C350NP", 1, 1, 1, "ECO+ RAC-22DJ4BIN", 1, 1, 1, "ECO+ BD-198SG SKY BLUE", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "LG 43 NANO75", 1, 1, 1, "ECO+ RAC-18CR4R", 1, 1, 1, "ECO+ BCD-235 FL GD Blue Line WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "ECO+ FHD SMART 43T1", 1, 1, 1, "BT RAC-24QHGINV", 1, 1, 1, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "LG UHD 43UM7300P", 1, 1, 1, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BCD-260 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "TS UHD 43C350NP", 1, 1, 1, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "TS HD Smart 32V35KP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-195 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "ECO+ BCD-202 FL GD Black RED Line WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-195 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Green", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD SPB Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RPBB BC", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-290 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-142SG Green", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Sky Blue", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Green", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG CHAMPAIGN", 1, 1, 1, null, null, null, 0, 1], ["DNP", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "BT QLED 55T1G", 1, 1, 1, null, null, null, 0, "ECO+ BCD-195 FL GD Magnolia Brown WB", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["GDG", "Minhaj", "BT QLED 43T1G", 1, 1, 1, null, null, null, 0, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["GDG", "Minhaj", "LG UHD 43UM7600P", 1, 1, 1, null, null, null, 0, "ECO+ BCD-195 FL GD SPB Blue-17 WB", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["GDG", "Minhaj", "ECO+ FHD SMART 43T1", 1, 1, 1, null, null, null, 0, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "SS WA10T5260BVUTL", 1, 1, 1, 1], ["GDG", "Minhaj", "BT FHD SMART 43T1G", 1, 1, 1, null, null, null, 0, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["GDG", "Minhaj", "TS UHD 43C350NP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-202 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "TS UHD 43C350LP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-218 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "ECO+ FHD SMART 43A33", 1, 1, 1, null, null, null, 0, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "ECO+ UHD 43T6", 1, 1, 1, null, null, null, 0, "ECO+ BCD-202 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "LG 43 NANO75", 1, 1, 1, null, null, null, 0, "ECO+ BCD-170 FL GD Purple Azalea", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "HISENSE UHD 43A71F", 1, 1, 1, null, null, null, 0, "ECO+ BCD-170 FL GD Black Freesia", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "ECO+ HD SMART 32A33", 1, 1, 1, null, null, null, 0, "ECO+ BCD-195 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Black Jumping Line WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "Haier HCF-230 GD Black", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BD-142SG CHAMPAIGN", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD SPB-Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-320 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["GDG", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Brown WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "BT QLED 55T1G", null, null, 0, "ECO+ RAC-18TR4RIN", 1, 1, 1, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["PLB", "Minhaj", "BT QLED 43T1G", null, null, 0, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BCD-202 FL GD SPB Blue-17 WB", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["PLB", "Minhaj", "ECO+ FHD SMART 43T1", null, null, 0, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["PLB", "Minhaj", "ECO+ FHD SMART 43A33", null, null, 0, "ECO+ RAC-22TR4RIN", 1, 1, 1, "ECO+ BCD-195 FL GD Magnolia Brown WB", 1, 1, 1, "SS WA10T5260BVUTL", 1, 1, 1, 1], ["PLB", "Minhaj", "BT FHD SMART 43T1G", null, null, 0, "BT RAC-12QHGINV", 1, 1, 1, "ECO+ BCD-195 FL GD SPB Blue-17 WB", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["PLB", "Minhaj", "LG UHD 43UM7600P", null, null, 0, "ECO+ RAC-22DJ4BIN", 1, 1, 1, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "TS UHD 43C350NP", null, null, 0, "BT RAC-18QHGINV", 1, 1, 1, "ECO+ BCD-218 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "ECO+ FHD SMART 43A33", null, null, 0, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BCD-202 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "TS HD Smart 32V35KP", null, null, 0, "HA HSU18CQ-Pro", 1, 1, 1, "ECO+ BCD-195 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "TS HD SMART 32V35MP", null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", "HS HD Smart 32A4G", null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-170 FL GD Black Freesia", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Black Jumping Line WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-170 FL GD Purple Azalea", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["PLB", "Minhaj", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD SPB Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "BT QLED 55T1G", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["CPT", "Arif", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "LG FB1209S6M", 1, 1, 1, 1], ["CPT", "Arif", null, 0, 0, 0, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, "Whirlpool SW ROYAL PLUS 7.5 (H) GREY", 1, 1, 1, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Black", 1, 1, 1, "LG T2310VSAB", 1, 1, 1, 1], ["CPT", "Arif", "TS UHD 50C350NP", 1, 1, 1, "LG S4UQ18KL3AB/LG S4UQ18KL3AE", 1, 1, 1, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "LG Styler S3MFC", 1, 1, 1, 1], ["CPT", "Arif", "LG 43 NANO75", 1, 1, 1, "BT RAC-18QHGINV", 1, 1, 1, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, "Whirlpool SANICARE WFC90604RT-D", 1, 1, 1, 1], ["CPT", "Arif", null, 0, 0, 0, "ECO+ RAC-22DJ4BIN", 1, 1, 1, "ECO+ BCD-252 FL GD Magnolia Brown WB", 1, 1, 1, "LG FV1409S3W", 1, 1, 1, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-311SG Sky Blue", 1, 1, 1, "Whirlpool 360 BW PRO-H 9.5 GRAPHITE BD", 1, 1, 1, 1], ["CPT", "Arif", "ECO+ FHD SMART 43A33", 1, 1, 1, "ECO+ RAC-18CR4R", 1, 1, 1, "ECO+ BCD-170 FL GD Black Freesia", 1, 1, 1, "ECO+ BWM-E80SA", 1, 1, 1, 1], ["CPT", "Arif", "ECO+ FHD SMART 43T1", 1, 1, 1, "HA HSU12WC-QCGF (Inv)", 1, 1, 1, "ECO+ BD-198SG GD Green", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["CPT", "Arif", "TS UHD 43C350NP", 1, 1, 1, "ECO+ RAC-12DJ4EIN", 1, 1, 1, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA4 GL-G302RLBB PZ", 1, 1, 1, "LG F1208NMTS", 1, 1, 1, 1], ["CPT", "Arif", "BT FHD SMART 43T1G", 1, 1, 1, null, null, null, 0, "ECO+ BCD-320 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "LG UHD 43UN7300", 1, 1, 1, null, null, null, 0, "ECO+ BD-142SG GD Sky Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "HS FHD Smart 43A4G", 1, 1, 1, null, null, null, 0, "Haier HCF-230SGE GD Black With Display", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "Haier HCF-175 GD Black", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", "HISENSE HD LED 32A25", 1, 1, 1, null, null, null, 0, "LG OMEGA4 GL-G302RPBB HP", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-290 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Sky Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "Haier HCF-230 GD Black", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "Haier HCF-340SM Premium Ash Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD SPB Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG CHAMPAIGN", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Green", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "Haier HCF-290SM Premium Ash Blue", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "LG 2B392PXBB Ebony Sheen", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-170 FL GD Purple Azalea", 1, 1, 1, null, null, null, 0, 1], ["CPT", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["SGJ", "Arif", "BT QLED 43T1G", 1, 1, 1, "LG S3UQ24K23BG", 1, 1, 1, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["SGJ", "Arif", null, 0, 0, 0, "LG S3UQ18KL3BA", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, "Haier HWM100-316S6", 1, 1, 1, 1], ["SGJ", "Arif", "TS UHD 43C350NP", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "ECO+ BD-198SG GD Black", 1, 1, 1, "Whirlpool 360 BW PRO-H 9.5 GRAPHITE BD", 1, 1, 1, 1], ["SGJ", "Arif", "HISENSE UHD 43A71F", 1, 1, 1, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BCD-252 FL GD Magnolia Brown WB", 1, 1, 1, "Haier HW105-B1495", 1, 1, 1, 1], ["SGJ", "Arif", "TS UHD 43C350LP", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "ECO+ BD-198SG GD Green", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-311SG Sky Blue", 1, 1, 1, "Whirlpool STAINWASH PRO H 8.0 GREY", 1, 1, 1, 1], ["SGJ", "Arif", "ECO+ UHD 43T6", 1, 1, 1, "LG S4UQ18KL3AB/LG S4UQ18KL3AE", 1, 1, 1, "ECO+ BCD-202 FL GD Black Jumping Line WB", 1, 1, 1, "Whirlpool SANICARE WFC90604RT-D", 1, 1, 1, 1], ["SGJ", "Arif", "LG UHD 43UR8050", 1, 1, 1, "HA HSU12AC-QDSF (Inv)", 1, 1, 1, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", "LG UHD 43UM7600P", 1, 1, 1, "BT RAC-18QHGINV", 1, 1, 1, "ECO+ BCD-225 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA4 GL-G302RPBB BC", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "LG GCS155SVF.SPZPFLY PS3", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", "HA HD SMART H32K800X", 1, 1, 1, null, null, null, 0, "ECO+ BCD-225 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", "TS HD Smart 32V35KP", 1, 1, 1, null, null, null, 0, "LG OMEGA4 GL-G302RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "Haier HCF-230 GD Black", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RPBB BC", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA3 GL-G322RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Brown WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "Haier HCF-230SGM GD Premium Ash Blue", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-311SG CHAMPAIN", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "LG 2B502HXHL Ebony Sheen (SINV)", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-260 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Sky Blue", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["SGJ", "Arif", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "BT QLED 43T1G", 1, 1, 1, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BD-198SG GD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "Haier HWM100-316S6", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "TS UHD 55C350NP", 1, 1, 1, "ECO+ RAC-22TR4RIN", 1, 1, 1, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, "Haier HWD105-B959", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "LG UHD 43UT8050", 1, 1, 1, "LG S3UQ18KL3BA", 1, 1, 1, "ECO+ BD-142SG GD Black", 1, 1, 1, "Whirlpool STAINWASH PRO H 8.0 GREY", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, "ECO+ RAC-22DJ4BIN", 1, 1, 1, "ECO+ BD-198SG GD Green", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "Whirlpool SW ROYAL PLUS 7.5 (H) GREY", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "LG 43 NANO75", 1, 1, 1, "BT RAC-18QHGINV", 1, 1, 1, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, "Whirlpool SANICARE WFC90604RT-D", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "TS UHD 43C350NP", 1, 1, 1, "ECO+ RAC-12DJ4EIN", 1, 1, 1, "LG OMEGA4 GL-G302RLBB PZ", 1, 1, 1, "LG FV1411S2B", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "ECO+ UHD 43T6", 1, 1, 1, "LG S3UQ24K23BG", 1, 1, 1, "ECO+ BD-311SG Sky Blue", 1, 1, 1, "Haier HWM80-M826", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA3 GL-G322RVBB AS", 1, 1, 1, "LG F2515RTGV", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "LG UHD 43UM7600P", 1, 1, 1, null, null, null, 0, "LG 2B502HXHL Ebony Sheen (SINV)", 1, 1, 1, "Haier HW105-B1495", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "LG UHD 43UN7300", 1, 1, 1, null, null, null, 0, "ECO+ BD-311SG CHAMPAIN", 1, 1, 1, "LG FV1408S4B", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "ECO+ FHD SMART 43T1", 1, 1, 1, null, null, null, 0, "Haier HRF-386TBG Black", 1, 1, 1, "HW120-959", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RPBB HP", 1, 1, 1, "Whirlpool 360 BW PRO-H 9.5 GRAPHITE BD", 1, 1, 1, 1], ["DRP", "Md. Mithu Mia", "LG SMART 32LQ636B", 1, 1, 1, null, null, null, 0, "LG GCS155SVC.SSWPFLY White", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "ECO+ BCD-170 FL GD Black Freesia", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "ECO+ BCD-235 FL GD Purple Azalea WB", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA4 GL-G302RPBB HP", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Freesia WB", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HRF-395PBG Glass", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "SS RT47K6231UT/D3 Pebble Blue", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "WP NEO INV 278GD CRYSTAL BLACK", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-170 FL GD Purple Azalea", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Hitachi R-WB640V0PB GBK", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-218 REC GD SPB Blue-17", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA3 GL-G322RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-230 GD Black", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG GL-B282 RPHG(GRAPHITE FLORID)", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-230SGE GD Black With Display", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-142SG Green", 1, 1, 1, null, null, null, 0, 1], ["DRP", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HRF-622 IBG Black", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", "BT QLED 50T1G", 1, 1, 1, "ECO+ RAC-18TR4RIN", 1, 1, 1, "Eco+ SBS-566-RWDGD Black", 1, 1, 1, "Haier HWM70-1269S5", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "BT QLED 43T1G", 1, 1, 1, "ECO+ RAC-18CR4R", 1, 1, 1, "ECO+ BCD-290 REC FL GD Black", 1, 1, 1, "Haier HWM100-316S6", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, "ECO+ RAC-18DJ4AIN", 1, 1, 1, "Eco+ SBS-566-RDGD Black WOD", 1, 1, 1, "Haier HWM80-316S6", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-260 REC FL GD Black", 1, 1, 1, "Haier HW80-929", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "TS UHD 55C350NP", 1, 1, 1, "BT RAC-18QHGINV", 1, 1, 1, "ECO+ BD-198SG GD Black", 1, 1, 1, "Whirlpool 360 BW PRO-H 9.5 GRAPHITE BD", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "LG UHD 43UT8050", 1, 1, 1, "ECO+ RAC-22TR4RIN", 1, 1, 1, "ECO+ BD-311SG Sky Blue", 1, 1, 1, "Haier HW105-B1495", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, "ECO+ RAC-12TR4RIN", 1, 1, 1, "ECO+ BD-142SG CHAMPAIGN", 1, 1, 1, "LG T2108VSAB", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Gray", 1, 1, 1, "Whirlpool STAINWASH PRO H 8.0 GREY", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "LG 43 NANO75", 1, 1, 1, "BT RAC-12QHGINV", 1, 1, 1, "LG 2B502HXHL Ebony Sheen (SINV)", 1, 1, 1, "Haier HWD105-B959", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "ECO+ FHD SMART 43A33", 1, 1, 1, "ECO+ RAC-12DJ4EIN", 1, 1, 1, "ECO+ BCD-320 REC FL GD Black", 1, 1, 1, "Whirlpool SW ROYAL PLUS 7.5 (H) GREY", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "ECO+ UHD 43T6", 1, 1, 1, "LG S3UQ24K23BG", 1, 1, 1, "ECO+ BD-198SG CHAMPAIGN", 1, 1, 1, "LG FV1408S4B", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-249SG Sky Blue", 1, 1, 1, "HW120-959", 1, 1, 1, 1], ["DKN", "Md. Mithu Mia", "HS HD Smart 32A4G", 1, 1, 1, null, null, null, 0, "Haier HCF-230SGE GD Black With Display", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", "ECO+ HD SMART 32T1", 1, 1, 1, null, null, null, 0, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", "TS HD SMART 32V35MP", 1, 1, 1, null, null, null, 0, "ECO+ BD-142SG GD Black", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-311SG CHAMPAIN", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-175 GD Black", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-340SM Premium Ash Blue", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA3 GL-G322RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD SPB Blue 17 WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-290 REC FL GD Light Blue", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG Gray", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG SKY BLUE", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-230 GD Black", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HCF-290SM Premium Ash Blue", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "Haier HRF-622 ICG Chocolate", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RPBB BC", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD Magnolia Marron WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-202 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-252 FL GD Magnolia Black WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BD-198SG GD Green", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-195 FL GD SPB Blue-17 WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-235 FL GD Magnolia Brown WB", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA4 GL-G302RPBB HP", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "LG OMEGA5 GL-G252RLBB PZ", 1, 1, 1, null, null, null, 0, 1], ["DKN", "Md. Mithu Mia", null, null, null, 0, null, null, null, 0, "ECO+ BCD-225 FL GD Black Golden Line WB", 1, 1, 1, null, null, null, 0, 1]], "Visit": [[null, null, null, null, null, null, null], [null, null, null, null, null, null, null], [null, null, null, "Number of Visit", null, null, null], ["Department Name", "Employee Name", "Emp Mobile No ", "Plan", "Actual", "Visit Variance Person %", "Visit Type"], ["Retail Management", "Arif Hasan", "01987000192", 218, 3, 0.013761467889908258, null], ["Retail Management", "Mithu Mia", "01987000118", 195, 9, 0.046153846153846156, null], ["Retail Management", "Md. Minhaj-Ul-Alam", "01987000194", 144, 0, 0, null], ["Retail Management", "Mumitul Islam", "01713335593", 72, 0, 0, null], ["Retail Management", "Md. Monirul Islam", "01713335629", 53, 8, 0.1509433962264151, null]]}
+</script>
+<script>// Parsing logic for the RMD workbook. Works on raw row arrays
+// (array-of-arrays per sheet, header:1 style) whether they come from the
+// embedded sample data or a freshly uploaded workbook via SheetJS.
+
+function isBlank(v) {
+  return v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
+}
+
+function num(v) {
+  if (isBlank(v)) return null;
+  if (typeof v === 'number') return v;
+  const n = parseFloat(String(v).replace(/,/g, ''));
+  return isNaN(n) ? null : n;
+}
+
+function findHeaderRow(rows, mustInclude) {
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i].map(c => (c === null || c === undefined) ? '' : String(c).trim());
+    if (mustInclude.every(needle => row.includes(needle))) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function colIndex(headerRow, name) {
+  return headerRow.findIndex(c => (c === null || c === undefined ? '' : String(c).trim()) === name);
+}
+
+// ---------- 1. RMD Team KPI ----------
+function parseKPI(rows) {
+  const people = [];
+  let i = 0;
+  while (i < rows.length) {
+    const row = rows[i];
+    const first = row[0];
+    if (!isBlank(first) && (isBlank(row[1]))) {
+      // candidate person-name row; header row should follow
+      const headerRow = rows[i + 1];
+      if (headerRow && String(headerRow[0]).trim() === 'Department') {
+        const name = String(first).trim();
+        const entries = [];
+        let j = i + 2;
+        let overallWeightage = null, overallScore = null, overallPct = null;
+        while (j < rows.length) {
+          const r = rows[j];
+          const dept = r[0], kpi = r[1];
+          if (isBlank(dept) && isBlank(kpi)) {
+            // summary row
+            overallWeightage = num(r[2]);
+            overallScore = num(r[4]);
+            overallPct = num(r[5]);
+            j++;
+            break;
+          }
+          entries.push({
+            department: isBlank(dept) ? null : String(dept).trim(),
+            kpi: isBlank(kpi) ? null : String(kpi).trim(),
+            weightage: num(r[2]),
+            achievement: num(r[3]),
+            kpiScore: num(r[4]),
+            kpiScorePct: num(r[5]),
+            parameter: isBlank(r[6]) ? null : String(r[6]).trim(),
+            target: r[7],
+            purpose: isBlank(r[8]) ? null : String(r[8]).trim(),
+          });
+          j++;
+        }
+        people.push({ name, entries, overallWeightage, overallScore, overallPct });
+        i = j;
+        continue;
+      }
+    }
+    i++;
+  }
+  return people;
+}
+
+// ---------- 2. Renovation ----------
+function parseRenovation(rows) {
+  const hIdx = findHeaderRow(rows, ['Suffix', 'RMO', 'Budget', 'Utilized']);
+  if (hIdx === -1) return { totals: null, items: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  const totalsRow = hIdx > 0 ? rows[hIdx - 1] : null;
+  const c = name => colIndex(header, name);
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[c('Suffix')])) continue;
+    items.push({
+      suffix: r[c('Suffix')],
+      rmo: r[c('RMO')],
+      showroomType: r[c('Showroom Type')],
+      type: r[c('Type of Renovation')],
+      budget: num(r[c('Budget')]),
+      utilized: num(r[c('Utilized')]),
+      percentage: num(r[c('Percentage')]),
+      startDate: r[c('Start Date')],
+      deadline: r[c('Deadline')],
+      completeDate: r[c('Compete Date')],
+      performance: r[c('Performance')],
+      status: r[c('Status')],
+    });
+  }
+  const totals = totalsRow ? {
+    budget: num(totalsRow[c('Budget')]),
+    utilized: num(totalsRow[c('Utilized')]),
+    percentage: num(totalsRow[c('Percentage')]),
+    count: num(totalsRow[c('Performance')]) ?? items.length,
+  } : {
+    budget: items.reduce((s, x) => s + (x.budget || 0), 0),
+    utilized: items.reduce((s, x) => s + (x.utilized || 0), 0),
+    percentage: null,
+    count: items.length,
+  };
+  return { totals, items };
+}
+
+// ---------- 3. Maintenance ----------
+function parseMaintenance(rows) {
+  const hIdx = findHeaderRow(rows, ['Suffix', 'RMO', 'Category', 'Job Details']);
+  if (hIdx === -1) return { totals: null, items: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  const c = name => colIndex(header, name);
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[c('Suffix')])) continue;
+    items.push({
+      suffix: r[c('Suffix')],
+      rmo: r[c('RMO')],
+      category: r[c('Category')],
+      jobDetails: r[c('Job Details')],
+      qty: num(r[c('Qty')]),
+      deadline: r[c('Deadline')],
+      completeDate: r[c('Complete Date')],
+      performance: r[c('Performance')],
+      assignee: r[c('Assignee')],
+      budget: num(r[c('Budget')]),
+      utilized: num(r[c('Utilized')]),
+      status: r[c('Status')],
+      brand: r[c('Brand')],
+    });
+  }
+  const totals = {
+    budget: items.reduce((s, x) => s + (x.budget || 0), 0),
+    utilized: items.reduce((s, x) => s + (x.utilized || 0), 0),
+    count: items.length,
+  };
+  return { totals, items };
+}
+
+// ---------- 4. Renewal ----------
+function parseRenewal(rows) {
+  const hIdx = findHeaderRow(rows, ['SN', 'Suffix', 'RMO', 'Evaluation']);
+  if (hIdx === -1) return { summary: null, financial: null, items: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  const c = name => colIndex(header, name);
+  // header has TWO columns literally named "% increase" (one for advance, one for
+  // rent) — colIndex only returns the first match, so locate each explicitly by
+  // its position relative to the amount column it follows.
+  const newAdvanceIdx = c('New Advance');
+  const newRentIdx = c('New Rent');
+  const advanceIncIdx = newAdvanceIdx >= 0 ? newAdvanceIdx + 1 : -1;
+  const rentIncIdx = newRentIdx >= 0 ? newRentIdx + 1 : -1;
+
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[c('Suffix')])) continue;
+    items.push({
+      sn: r[c('SN')],
+      suffix: r[c('Suffix')],
+      category: r[c('Category (showroom/godown)')],
+      previousAdvance: num(r[c('Previous Advance')]),
+      newAdvance: num(r[newAdvanceIdx]),
+      advanceIncreasePct: num(r[advanceIncIdx]),
+      previousRent: num(r[c('Previous Rent')]),
+      newRent: num(r[newRentIdx]),
+      rentIncreasePct: num(r[rentIncIdx]),
+      evaluation: r[c('Evaluation')],
+      lastDeedValidity: r[c('Last date of deed validity')],
+      doneDate: r[c('Done (Date)')],
+    });
+  }
+
+  let obtainedPct = null, onTime = null;
+  for (const r of rows.slice(0, hIdx)) {
+    for (let k = 0; k < r.length; k++) {
+      if (r[k] === 'Obtained %') obtainedPct = num(r[k + 1]);
+      if (r[k] === 'On Time') onTime = num(r[k + 1]);
+    }
+  }
+
+  // totals row sits directly above the header and mirrors its column layout
+  const totalsRow = hIdx > 0 ? rows[hIdx - 1] : null;
+  let financial = null;
+  if (totalsRow) {
+    const prevAdvTotal = num(totalsRow[c('Previous Advance')]);
+    const newAdvTotal = num(totalsRow[newAdvanceIdx]);
+    const prevRentTotal = num(totalsRow[c('Previous Rent')]);
+    const newRentTotal = num(totalsRow[newRentIdx]);
+    financial = {
+      previousAdvanceTotal: prevAdvTotal,
+      newAdvanceTotal: newAdvTotal,
+      advanceImpact: (prevAdvTotal !== null && newAdvTotal !== null) ? newAdvTotal - prevAdvTotal : null,
+      advanceImpactPct: num(totalsRow[advanceIncIdx]),
+      previousRentTotal: prevRentTotal,
+      newRentTotal: newRentTotal,
+      rentImpactMonthly: (prevRentTotal !== null && newRentTotal !== null) ? newRentTotal - prevRentTotal : null,
+      rentImpactPct: num(totalsRow[rentIncIdx]),
+    };
+    if (financial.rentImpactMonthly !== null) financial.rentImpactAnnual = financial.rentImpactMonthly * 12;
+  }
+
+  const meet = items.filter(x => String(x.evaluation).includes('Meet')).length;
+  const failed = items.filter(x => String(x.evaluation).includes('Failed')).length;
+  return { summary: { obtainedPct, onTime, total: items.length, meet, failed }, financial, items };
+}
+
+// ---------- 5. Asset Mgt. ----------
+function parseAssetMgt(rows) {
+  const hIdx = findHeaderRow(rows, ['Suffix', 'Category', 'Vendor Code']);
+  if (hIdx === -1) return { items: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  const c = name => colIndex(header, name);
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[c('Suffix')])) continue;
+    items.push({
+      suffix: r[c('Suffix')],
+      category: r[c('Category')],
+      advancePaid: num(r[c('Advance Paid')]),
+      advanceRemaining: num(r[c('Advance Remaining')]),
+      currentRental: num(r[c('Current Rental')]),
+      netPayable: num(r[c('Net Payable')]),
+      receiverName: r[c('Receiver Name/Acount Name')],
+      rmOfficer: r[c('RM Officer')],
+      startingDate: r[c('Starting Date')],
+      endingDate: r[c('Ending Date')],
+      expireWithin: r[c('Expire Within')],
+    });
+  }
+  return { items };
+}
+
+// ---------- 6. Display Plan ----------
+function parseDisplayPlan(rows) {
+  const hIdx = findHeaderRow(rows, ['Suffix', 'RMO', 'Plan', 'Target', 'Actual']);
+  if (hIdx === -1) return { items: [], categories: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  // categories are the repeated "% Maintained" blocks; use the group-label row above (hIdx-1) to name them
+  const groupRow = hIdx > 0 ? rows[hIdx - 1] : [];
+  const pctCols = [];
+  header.forEach((h, idx) => { if (h === '% Maintained') pctCols.push(idx); });
+  const catNames = pctCols.map(idx => {
+    // walk left within groupRow to find the nearest non-blank label
+    for (let k = idx; k >= 0; k--) {
+      if (!isBlank(groupRow[k])) return String(groupRow[k]).trim();
+    }
+    return 'Category';
+  });
+  const suffixIdx = colIndex(header, 'Suffix');
+  const rmoIdx = colIndex(header, 'RMO');
+  const avgIdx = header.length - 1; // 'Average' trailing column
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[suffixIdx])) continue;
+    const cats = {};
+    pctCols.forEach((idx, k) => { cats[catNames[k]] = num(r[idx]); });
+    items.push({ suffix: r[suffixIdx], rmo: r[rmoIdx], categories: cats, average: num(r[avgIdx]) });
+  }
+  return { items, categories: [...new Set(catNames)] };
+}
+
+// ---------- 7. Visit ----------
+function parseVisit(rows) {
+  const hIdx = findHeaderRow(rows, ['Department Name', 'Employee Name', 'Plan', 'Actual']);
+  if (hIdx === -1) return { items: [] };
+  const header = rows[hIdx].map(c => isBlank(c) ? '' : String(c).trim());
+  const c = name => colIndex(header, name);
+  const items = [];
+  for (let j = hIdx + 1; j < rows.length; j++) {
+    const r = rows[j];
+    if (isBlank(r[c('Employee Name')])) continue;
+    items.push({
+      department: r[c('Department Name')],
+      employee: r[c('Employee Name')],
+      mobile: r[c('Emp Mobile No')],
+      plan: num(r[c('Plan')]),
+      actual: num(r[c('Actual')]),
+      variancePct: num(r[c('Visit Variance Person %')]),
+    });
+  }
+  return { items };
+}
+
+function parseWorkbookData(sheets) {
+  return {
+    kpi: parseKPI(sheets['RMD Team KPI'] || []),
+    renovation: parseRenovation(sheets['Renovation'] || []),
+    maintenance: parseMaintenance(sheets['Maintenance'] || []),
+    renewal: parseRenewal(sheets['Renewal'] || []),
+    assetMgt: parseAssetMgt(sheets['Asset Mgt.'] || []),
+    displayPlan: parseDisplayPlan(sheets['Display Plan'] || []),
+    visit: parseVisit(sheets['Visit'] || []),
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { parseWorkbookData };
+}
+</script>
+<script>(function () {
+  'use strict';
+
+  // ---------------- helpers ----------------
+  function css(varName) {
+    return getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  }
+  const COLORS = {
+    text: () => css('--text'),
+    textDim: () => css('--text-dim'),
+    teal: () => css('--teal'),
+    amber: () => css('--amber'),
+    red: () => css('--red'),
+    blue: () => css('--blue'),
+    border: () => 'rgba(255,255,255,0.07)',
+  };
+
+  function fmtInt(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return Math.round(n).toLocaleString('en-US');
+  }
+  function fmtMoney(n) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return '৳' + Math.round(n).toLocaleString('en-US');
+  }
+  function fmtPct(n, digits) {
+    if (n === null || n === undefined || isNaN(n)) return '—';
+    return (n * 100).toFixed(digits === undefined ? 1 : digits) + '%';
+  }
+  function fmtTarget(v) {
+    if (v === null || v === undefined || v === '') return '—';
+    if (typeof v === 'number') return v <= 1 ? fmtPct(v, 0) : String(v);
+    return esc(v);
+  }
+
+  function fmtDate(v) {
+    if (v === null || v === undefined || v === '') return '—';
+    const s = String(v);
+    return s.split(' ')[0];
+  }
+  function parseDateVal(v) {
+    if (v === null || v === undefined || v === '') return null;
+    const s = String(v).split(' ')[0];
+    const d = new Date(s);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function monthKey(d) {
+    if (!d) return null;
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  function monthLabel(key) {
+    if (!key) return '';
+    const [y, m] = key.split('-').map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+  }
+  function weekOfMonth(d) {
+    return Math.min(5, Math.ceil(d.getDate() / 7));
+  }
+  function collectMonths(data) {
+    const set = new Set();
+    (data.renovation.items || []).forEach(i => { const d = parseDateVal(i.completeDate); if (d) set.add(monthKey(d)); });
+    (data.maintenance.items || []).forEach(i => { const d = parseDateVal(i.completeDate); if (d) set.add(monthKey(d)); });
+    (data.renewal.items || []).forEach(i => { const d = parseDateVal(i.doneDate); if (d) set.add(monthKey(d)); });
+    return Array.from(set).filter(Boolean).sort();
+  }
+  function filterByMonth(items, dateField, month) {
+    if (!month || month === 'all') return items;
+    return items.filter(i => { const d = parseDateVal(i[dateField]); return d && monthKey(d) === month; });
+  }
+  function weeklyBreakdown(items, dateField, valueField) {
+    const weeks = [1, 2, 3, 4, 5];
+    const counts = [0, 0, 0, 0, 0];
+    const values = [0, 0, 0, 0, 0];
+    items.forEach(i => {
+      const d = parseDateVal(i[dateField]);
+      if (!d) return;
+      const w = weekOfMonth(d) - 1;
+      counts[w] += 1;
+      values[w] += (i[valueField] || 0);
+    });
+    return { labels: weeks.map(w => 'Week ' + w), counts, values };
+  }
+  function esc(v) {
+    if (v === null || v === undefined) return '—';
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  }
+  function statusClass(pct, goodT, warnT) {
+    if (pct === null || pct === undefined || isNaN(pct)) return 'neutral';
+    if (pct >= goodT) return 'good';
+    if (pct >= warnT) return 'warn';
+    return 'bad';
+  }
+  function badge(text, cls) {
+    return `<span class="badge ${cls}">${esc(text)}</span>`;
+  }
+  function progressCell(pct) {
+    const clamped = Math.max(0, Math.min(1, pct === null || pct === undefined ? 0 : pct));
+    const cls = statusClass(pct, 0.9, 0.6);
+    const fillCls = cls === 'good' ? '' : cls === 'warn' ? 'warn' : 'bad';
+    return `<span class="bar-track"><span class="bar-fill ${fillCls}" style="width:${(clamped * 100).toFixed(0)}%"></span></span>${fmtPct(pct, 0)}`;
+  }
+  function mean(arr) {
+    const vals = arr.filter(v => v !== null && v !== undefined && !isNaN(v));
+    if (!vals.length) return null;
+    return vals.reduce((a, b) => a + b, 0) / vals.length;
+  }
+  function sum(arr) {
+    return arr.reduce((a, b) => a + (b || 0), 0);
+  }
+
+  function table(columns, rows, opts) {
+    opts = opts || {};
+    const thead = '<thead><tr>' + columns.map(c => `<th class="${c.num ? 'num' : ''}">${esc(c.label)}</th>`).join('') + '</tr></thead>';
+    const body = rows.map(r => '<tr>' + columns.map(c => `<td class="${c.num ? 'num' : ''}">${c.render ? c.render(r) : esc(r[c.key])}</td>`).join('') + '</tr>').join('');
+    const scrollCls = opts.scroll === false ? '' : 'table-scroll';
+    return `<div class="table-wrap"><div class="${scrollCls}"><table>${thead}<tbody>${body}</tbody></table></div></div>`;
+  }
+
+  // ---------------- chart theming ----------------
+  function baseChartOptions(extra) {
+    const grid = { color: 'rgba(255,255,255,0.06)', drawTicks: false };
+    const ticks = { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 } };
+    return Object.assign({
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { labels: { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 }, boxWidth: 12, padding: 14 } },
+        tooltip: { backgroundColor: '#0f1317', borderColor: 'rgba(255,255,255,0.12)', borderWidth: 1, titleFont: { family: "'IBM Plex Mono', monospace" }, bodyFont: { family: "'IBM Plex Mono', monospace" } }
+      },
+      scales: {
+        x: { grid, ticks },
+        y: { grid, ticks }
+      }
+    }, extra || {});
+  }
+
+  const charts = {};
+  function makeChart(id, config) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (typeof Chart === 'undefined') {
+      const box = el.closest('.chart-box') || el.parentElement;
+      if (box) box.innerHTML = '<div class="empty-note">Chart library did not load (offline or blocked CDN). Data tables below are unaffected.</div>';
+      return;
+    }
+    try {
+      if (charts[id]) { charts[id].destroy(); }
+      charts[id] = new Chart(el.getContext('2d'), config);
+    } catch (err) {
+      console.error('Chart render failed for', id, err);
+      const box = el.closest('.chart-box') || el.parentElement;
+      if (box) box.innerHTML = '<div class="empty-note">Could not render this chart.</div>';
+    }
+  }
+
+  // ---------------- app state ----------------
+  let RAW = null;   // raw sheet arrays currently in use
+  let DATA = null;  // parsed structure
+  let activeTab = 'overview';
+  let selectedMonth = 'all'; // 'all' or 'YYYY-MM' — drives the month filter + weekly breakdown
+
+  const TABS = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'kpi', label: 'Team KPI' },
+    { id: 'renovation', label: 'Renovation' },
+    { id: 'maintenance', label: 'Maintenance' },
+    { id: 'renewal', label: 'Rent Renewal' },
+    { id: 'asset', label: 'Asset &amp; Rental' },
+    { id: 'display', label: 'Display Plan' },
+    { id: 'visits', label: 'Store Visits' },
+  ];
+  const FINANCIAL_TAB = { id: 'financial', label: '&#8383; Financial Impact' };
+  // tabs whose records carry a date we can filter/break down by week
+  const DATE_FILTERABLE_TABS = { renovation: 'completeDate', maintenance: 'completeDate', renewal: 'doneDate', financial: true };
+
+  function toast(msg, isErr) {
+    const wrap = document.getElementById('toast');
+    const el = document.createElement('div');
+    el.className = 'toast-item' + (isErr ? ' err' : '');
+    el.textContent = msg;
+    wrap.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .3s'; setTimeout(() => el.remove(), 300); }, 4200);
+  }
+
+
+  // ---------------- derived metrics ----------------
+  function deriveOverview(data) {
+    const teamEntry = data.kpi.find(p => p.name === 'Team');
+    const teamPct = teamEntry ? teamEntry.overallPct : mean(data.kpi.map(p => p.overallPct));
+
+    const reno = data.renovation.totals;
+    const renoUtil = reno && reno.budget ? (reno.utilized / reno.budget) : (reno ? reno.percentage : null);
+
+    const ren = data.renewal.summary;
+    const renewalRate = ren && ren.total ? ren.meet / ren.total : null;
+
+    const dispAvg = mean(data.displayPlan.items.map(i => i.average));
+
+    const visitPlan = sum(data.visit.items.map(v => v.plan));
+    const visitActual = sum(data.visit.items.map(v => v.actual));
+    const visitRate = visitPlan ? visitActual / visitPlan : null;
+
+    return { teamPct, renoUtil, renewalRate, dispAvg, visitRate, reno, ren, visitPlan, visitActual };
+  }
+
+  // ---------------- hero ----------------
+  function renderHero(data) {
+    const d = deriveOverview(data);
+    const tiles = [
+      { label: 'Team KPI Score', value: fmtPct(d.teamPct, 1), sub: 'weighted, current cycle', status: statusClass(d.teamPct, 0.9, 0.75) },
+      { label: 'Renovation Utilization', value: fmtPct(d.renoUtil, 1), sub: (d.reno ? `${d.reno.count} projects tracked` : '—'), status: statusClass(d.renoUtil, 0.6, 0.35) },
+      { label: 'Rent Renewal On-Time', value: d.ren ? fmtPct(d.renewalRate, 0) : '—', sub: d.ren ? `${d.ren.meet}/${d.ren.total} met deadline` : '—', status: statusClass(d.renewalRate, 0.85, 0.6) },
+      { label: 'Display Compliance', value: fmtPct(d.dispAvg, 0), sub: `${data.displayPlan.items.length} SKU slots checked`, status: statusClass(d.dispAvg, 0.9, 0.7) },
+      { label: 'Store Visit Completion', value: fmtPct(d.visitRate, 0), sub: `${fmtInt(d.visitActual)} of ${fmtInt(d.visitPlan)} planned`, status: statusClass(d.visitRate, 0.8, 0.4) },
+    ];
+    document.getElementById('heroStrip').innerHTML = tiles.map(t => `
+      <div class="hero-tile status-${t.status}">
+        <div class="h-label">${t.label}</div>
+        <div class="h-value">${t.value}</div>
+        <div class="h-sub">${t.sub}</div>
+      </div>`).join('');
+  }
+
+  // ---------------- tabs shell ----------------
+  function renderTabs() {
+    const mainHtml = TABS.map(t =>
+      `<button class="tab-btn ${t.id === activeTab ? 'active' : ''}" data-tab="${t.id}">${t.label}</button>`
+    ).join('');
+    const finHtml = `<button class="tab-btn financial-btn ${activeTab === FINANCIAL_TAB.id ? 'active' : ''}" data-tab="${FINANCIAL_TAB.id}">${FINANCIAL_TAB.label}</button>`;
+    document.getElementById('tabs').innerHTML = `<div class="tabs-main">${mainHtml}</div>${finHtml}`;
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => { activeTab = btn.dataset.tab; renderAll(); });
+    });
+    renderFilterBar();
+  }
+
+  function renderFilterBar() {
+    const bar = document.getElementById('filterBar');
+    const applies = !!DATE_FILTERABLE_TABS[activeTab];
+    if (!applies) { bar.style.display = 'none'; bar.innerHTML = ''; return; }
+    const months = collectMonths(DATA);
+    bar.style.display = 'flex';
+    bar.innerHTML = `
+      <span class="filter-label">Month filter</span>
+      <select id="monthSelect" class="month-select">
+        <option value="all">All time</option>
+        ${months.map(m => `<option value="${m}" ${m === selectedMonth ? 'selected' : ''}>${monthLabel(m)}</option>`).join('')}
+      </select>
+      ${selectedMonth !== 'all' ? `<span class="filter-hint">weekly breakdown shown below &middot; <a href="#" id="clearMonth">clear</a></span>` : `<span class="filter-hint">pick a month to see its weekly breakdown</span>`}
+    `;
+    document.getElementById('monthSelect').value = selectedMonth;
+    document.getElementById('monthSelect').addEventListener('change', (e) => {
+      selectedMonth = e.target.value;
+      renderAll();
+    });
+    const clear = document.getElementById('clearMonth');
+    if (clear) clear.addEventListener('click', (e) => { e.preventDefault(); selectedMonth = 'all'; renderAll(); });
+  }
+
+  function panel(title, note, innerHtml, id) {
+    return `<div class="panel" ${id ? `id="${id}"` : ''}>
+      <div class="panel-head"><h2>${title}</h2>${note ? `<span class="note">${note}</span>` : ''}</div>
+      ${innerHtml}
+    </div>`;
+  }
+
+  // ---------------- tab: overview ----------------
+  function renderOverviewTab(data) {
+    const container = document.getElementById('tabContent');
+    container.innerHTML = `
+      ${panel('Team KPI Score by Member', 'weighted % of target', `
+        <div class="chart-box" style="height:220px"><canvas id="chartKpiByPerson"></canvas></div>`)}
+      <div class="grid-2">
+        ${panel('Renovation Budget Utilization', null, `
+          <div class="chart-box" style="height:210px"><canvas id="chartRenoDonut"></canvas></div>`)}
+        ${panel('Rent Renewal Outcomes', null, `
+          <div class="chart-box" style="height:210px"><canvas id="chartRenewalDonut"></canvas></div>`)}
+      </div>
+      <div class="grid-2">
+        ${panel('Display Plan Compliance by Category', null, `
+          <div class="chart-box" style="height:230px"><canvas id="chartDisplayCat"></canvas></div>`)}
+        ${panel('Store Visits — Plan vs. Actual', null, `
+          <div class="chart-box" style="height:230px"><canvas id="chartVisitBar"></canvas></div>`)}
+      </div>
+    `;
+
+    // KPI by person
+    const people = data.kpi;
+    makeChart('chartKpiByPerson', {
+      type: 'bar',
+      data: {
+        labels: people.map(p => p.name),
+        datasets: [{
+          label: 'KPI score %',
+          data: people.map(p => p.overallPct !== null ? +(p.overallPct * 100).toFixed(1) : null),
+          backgroundColor: people.map(p => {
+            const c = statusClass(p.overallPct, 0.9, 0.75);
+            return c === 'good' ? COLORS.teal() : c === 'warn' ? COLORS.amber() : COLORS.red();
+          }),
+          borderRadius: 2,
+          maxBarThickness: 56,
+        }]
+      },
+      options: baseChartOptions({
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '%' } } },
+        scales: { y: { beginAtZero: true, suggestedMax: 105, ticks: { color: COLORS.textDim(), callback: v => v + '%' }, grid: { color: 'rgba(255,255,255,0.06)' } }, x: { grid: { display: false } } }
+      })
+    });
+
+    // Renovation donut
+    const reno = data.renovation.totals;
+    const utilized = reno ? reno.utilized : 0;
+    const remaining = reno ? Math.max(0, reno.budget - reno.utilized) : 0;
+    makeChart('chartRenoDonut', {
+      type: 'doughnut',
+      data: {
+        labels: ['Utilized', 'Remaining budget'],
+        datasets: [{ data: [utilized, remaining], backgroundColor: [COLORS.amber(), 'rgba(255,255,255,0.08)'], borderWidth: 0 }]
+      },
+      options: baseChartOptions({
+        cutout: '68%',
+        scales: {},
+        plugins: {
+          legend: { position: 'bottom', labels: { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 } } },
+          tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + fmtMoney(ctx.parsed) } }
+        }
+      })
+    });
+
+    // Renewal donut
+    const ren = data.renewal.summary;
+    makeChart('chartRenewalDonut', {
+      type: 'doughnut',
+      data: {
+        labels: ['Met deadline', 'Failed deadline'],
+        datasets: [{ data: [ren ? ren.meet : 0, ren ? ren.failed : 0], backgroundColor: [COLORS.teal(), COLORS.red()], borderWidth: 0 }]
+      },
+      options: baseChartOptions({
+        cutout: '68%', scales: {},
+        plugins: { legend: { position: 'bottom', labels: { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 } } } }
+      })
+    });
+
+    // Display by category
+    const cats = data.displayPlan.categories;
+    const catAvgs = cats.map(c => mean(data.displayPlan.items.map(i => i.categories[c])));
+    makeChart('chartDisplayCat', {
+      type: 'bar',
+      data: {
+        labels: cats,
+        datasets: [{ data: catAvgs.map(v => v !== null ? +(v * 100).toFixed(1) : null), backgroundColor: COLORS.blue(), borderRadius: 2, maxBarThickness: 56 }]
+      },
+      options: baseChartOptions({
+        indexAxis: 'y',
+        plugins: { legend: { display: false } },
+        scales: { x: { beginAtZero: true, max: 100, ticks: { color: COLORS.textDim(), callback: v => v + '%' } }, y: { grid: { display: false } } }
+      })
+    });
+
+    // Visits bar
+    const visits = data.visit.items;
+    makeChart('chartVisitBar', {
+      type: 'bar',
+      data: {
+        labels: visits.map(v => v.employee),
+        datasets: [
+          { label: 'Plan', data: visits.map(v => v.plan), backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2 },
+          { label: 'Actual', data: visits.map(v => v.actual), backgroundColor: COLORS.amber(), borderRadius: 2 },
+        ]
+      },
+      options: baseChartOptions({ scales: { x: { grid: { display: false }, ticks: { color: COLORS.textDim(), maxRotation: 30, minRotation: 0 } }, y: { beginAtZero: true } } })
+    });
+  }
+
+  // ---------------- tab: kpi ----------------
+  function renderKpiTab(data) {
+    const container = document.getElementById('tabContent');
+    if (!data.kpi.length) { container.innerHTML = panel('Team KPI', null, `<div class="empty-note">No KPI data found in this workbook.</div>`); return; }
+    const cards = data.kpi.map(p => {
+      const cls = statusClass(p.overallPct, 0.9, 0.75);
+      const rows = p.entries.map(e => `
+        <tr>
+          <td>${esc(e.department || '')}</td>
+          <td>${esc(e.kpi)}</td>
+          <td>${esc(e.parameter || '—')}</td>
+          <td class="num">${e.weightage !== null ? e.weightage + '%' : '—'}</td>
+          <td class="num">${e.achievement !== null ? fmtPct(e.achievement, 0) : '—'}</td>
+          <td class="num">${e.kpiScore !== null && e.kpiScore !== undefined ? (Math.round(e.kpiScore * 100) / 100) : '—'}</td>
+          <td>${progressCell(e.kpiScorePct)}</td>
+          <td>${fmtTarget(e.target)}</td>
+          <td>${esc(e.purpose || '')}</td>
+        </tr>`).join('');
+      return `<div class="kpi-person-card">
+        <div class="kpi-person-head">
+          <span class="name">${esc(p.name)}</span>
+          <span class="score" style="color:var(--${cls === 'good' ? 'teal' : cls === 'warn' ? 'amber' : 'red'})">${fmtPct(p.overallPct, 1)}</span>
+        </div>
+        ${table(
+          [{ label: 'Department' }, { label: 'KPI' }, { label: 'Parameter' }, { label: 'Weight', num: true }, { label: 'Achieved', num: true }, { label: 'Raw Score', num: true }, { label: 'Score %' }, { label: 'Target of KPI' }, { label: 'Purpose' }],
+          [], { scroll: false }
+        ).replace('<tbody></tbody>', `<tbody>${rows}</tbody>`)}
+      </div>`;
+    }).join('');
+    container.innerHTML = panel('Team KPI Scorecards', 'all parameters — weight, achievement, raw score, target &amp; purpose per KPI line', cards);
+  }
+
+  // ---------------- tab: renovation ----------------
+  function renderRenovationTab(data) {
+    const container = document.getElementById('tabContent');
+    const allItems = data.renovation.items;
+    if (!allItems.length) { container.innerHTML = panel('Renovation', null, `<div class="empty-note">No renovation data found in this workbook.</div>`); return; }
+
+    const items = filterByMonth(allItems, 'completeDate', selectedMonth);
+    const totals = selectedMonth === 'all' ? data.renovation.totals : {
+      budget: sum(items.map(i => i.budget)),
+      utilized: sum(items.map(i => i.utilized)),
+      count: items.length,
+    };
+
+    const byRmo = {};
+    items.forEach(i => {
+      const key = i.rmo || 'Unassigned';
+      if (!byRmo[key]) byRmo[key] = { budget: 0, utilized: 0, count: 0 };
+      byRmo[key].budget += i.budget || 0;
+      byRmo[key].utilized += i.utilized || 0;
+      byRmo[key].count += 1;
+    });
+    const rmoNames = Object.keys(byRmo);
+
+    const statusCounts = {};
+    items.forEach(i => { const k = i.status || 'Unknown'; statusCounts[k] = (statusCounts[k] || 0) + 1; });
+
+    const weekly = selectedMonth !== 'all' ? weeklyBreakdown(items, 'completeDate', 'utilized') : null;
+
+    container.innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card"><div class="s-label">Total budget</div><div class="s-value">${fmtMoney(totals.budget)}</div></div>
+        <div class="stat-card"><div class="s-label">Utilized</div><div class="s-value">${fmtMoney(totals.utilized)}</div></div>
+        <div class="stat-card"><div class="s-label">Utilization</div><div class="s-value">${fmtPct(totals.budget ? totals.utilized / totals.budget : totals.percentage, 1)}</div></div>
+        <div class="stat-card"><div class="s-label">Projects${selectedMonth !== 'all' ? ' completed' : ''}</div><div class="s-value">${fmtInt(totals.count)}</div></div>
+      </div>
+      ${weekly ? panel(`Weekly Breakdown — ${monthLabel(selectedMonth)}`, 'projects completed &amp; value utilized, by week', `<div class="chart-box" style="height:220px"><canvas id="chartRenoWeekly"></canvas></div>`) : ''}
+      <div class="grid-2">
+        ${panel('Budget vs. Utilized by RMO', null, `<div class="chart-box" style="height:240px"><canvas id="chartRenoRmo"></canvas></div>`)}
+        ${panel('Status Breakdown', null, `<div class="chart-box" style="height:240px"><canvas id="chartRenoStatus"></canvas></div>`)}
+      </div>
+      ${items.length ? panel('Renovation Projects', `${items.length} records${selectedMonth !== 'all' ? ' · ' + monthLabel(selectedMonth) : ''}`, table(
+        [
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'RMO', key: 'rmo' },
+          { label: 'Type', key: 'type' },
+          { label: 'Budget', num: true, render: r => fmtMoney(r.budget) },
+          { label: 'Utilized', num: true, render: r => fmtMoney(r.utilized) },
+          { label: 'Progress', render: r => progressCell(r.percentage) },
+          { label: 'Complete date', render: r => fmtDate(r.completeDate) },
+          { label: 'Performance', render: r => r.performance ? badge(r.performance, r.performance.includes('Meet') ? 'good' : 'bad') : '—' },
+          { label: 'Status', render: r => badge(r.status || '—', r.status === 'Done' ? 'good' : 'neutral') },
+        ], items)) : panel('Renovation Projects', null, `<div class="empty-note">No projects completed in ${monthLabel(selectedMonth)}.</div>`)}
+    `;
+
+    if (weekly) {
+      makeChart('chartRenoWeekly', {
+        type: 'bar',
+        data: {
+          labels: weekly.labels,
+          datasets: [
+            { label: 'Utilized value', data: weekly.values, backgroundColor: COLORS.amber(), borderRadius: 2, yAxisID: 'y' },
+            { label: 'Projects completed', data: weekly.counts, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2, yAxisID: 'y1' },
+          ]
+        },
+        options: baseChartOptions({
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', ticks: { color: COLORS.textDim(), callback: v => (v / 1e6) + 'M' } },
+            y1: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { color: COLORS.textDim(), stepSize: 1 } },
+          }
+        })
+      });
+    }
+
+    if (!rmoNames.length) {
+      // nothing to chart
+    } else {
+      makeChart('chartRenoRmo', {
+        type: 'bar',
+        data: {
+          labels: rmoNames,
+          datasets: [
+            { label: 'Budget', data: rmoNames.map(n => byRmo[n].budget), backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2 },
+            { label: 'Utilized', data: rmoNames.map(n => byRmo[n].utilized), backgroundColor: COLORS.amber(), borderRadius: 2 },
+          ]
+        },
+        options: baseChartOptions({ scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { color: COLORS.textDim(), callback: v => (v / 1e6) + 'M' } } } })
+      });
+    }
+
+    const statusLabels = Object.keys(statusCounts);
+    if (statusLabels.length) {
+      makeChart('chartRenoStatus', {
+        type: 'doughnut',
+        data: { labels: statusLabels, datasets: [{ data: statusLabels.map(k => statusCounts[k]), backgroundColor: [COLORS.teal(), COLORS.amber(), COLORS.red(), COLORS.blue()], borderWidth: 0 }] },
+        options: baseChartOptions({ cutout: '62%', scales: {}, plugins: { legend: { position: 'bottom', labels: { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 } } } } })
+      });
+    }
+  }
+
+  // ---------------- tab: maintenance ----------------
+  function renderMaintenanceTab(data) {
+    const container = document.getElementById('tabContent');
+    const allItems = data.maintenance.items;
+    if (!allItems.length) { container.innerHTML = panel('Maintenance', null, `<div class="empty-note">No maintenance tickets found in this workbook.</div>`); return; }
+
+    const items = filterByMonth(allItems, 'completeDate', selectedMonth);
+    const totals = selectedMonth === 'all' ? data.maintenance.totals : {
+      budget: sum(items.map(i => i.budget)),
+      utilized: sum(items.map(i => i.utilized)),
+      count: items.length,
+    };
+    const weekly = selectedMonth !== 'all' ? weeklyBreakdown(items, 'completeDate', 'utilized') : null;
+
+    container.innerHTML = `
+      <div class="grid-3">
+        <div class="stat-card"><div class="s-label">Budget</div><div class="s-value">${fmtMoney(totals.budget)}</div></div>
+        <div class="stat-card"><div class="s-label">Utilized</div><div class="s-value">${fmtMoney(totals.utilized)}</div></div>
+        <div class="stat-card"><div class="s-label">Tickets${selectedMonth !== 'all' ? ' closed' : ''}</div><div class="s-value">${fmtInt(totals.count)}</div></div>
+      </div>
+      ${weekly ? panel(`Weekly Breakdown — ${monthLabel(selectedMonth)}`, 'tickets closed &amp; value utilized, by week', `<div class="chart-box" style="height:220px"><canvas id="chartMaintWeekly"></canvas></div>`) : ''}
+      ${items.length ? panel('Maintenance Tickets', `${items.length} records${selectedMonth !== 'all' ? ' · ' + monthLabel(selectedMonth) : ''}`, table(
+        [
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'RMO', key: 'rmo' },
+          { label: 'Category', key: 'category' },
+          { label: 'Job details', key: 'jobDetails' },
+          { label: 'Assignee', key: 'assignee' },
+          { label: 'Budget', num: true, render: r => fmtMoney(r.budget) },
+          { label: 'Utilized', num: true, render: r => fmtMoney(r.utilized) },
+          { label: 'Complete date', render: r => fmtDate(r.completeDate) },
+          { label: 'Performance', render: r => r.performance ? badge(r.performance, r.performance.includes('Meet') ? 'good' : 'bad') : '—' },
+          { label: 'Status', render: r => badge(r.status || '—', r.status === 'Done' ? 'good' : 'neutral') },
+        ], items)) : panel('Maintenance Tickets', null, `<div class="empty-note">No tickets closed in ${monthLabel(selectedMonth)}.</div>`)}
+    `;
+
+    if (weekly) {
+      makeChart('chartMaintWeekly', {
+        type: 'bar',
+        data: {
+          labels: weekly.labels,
+          datasets: [
+            { label: 'Utilized value', data: weekly.values, backgroundColor: COLORS.amber(), borderRadius: 2, yAxisID: 'y' },
+            { label: 'Tickets closed', data: weekly.counts, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2, yAxisID: 'y1' },
+          ]
+        },
+        options: baseChartOptions({
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', ticks: { color: COLORS.textDim() } },
+            y1: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { color: COLORS.textDim(), stepSize: 1 } },
+          }
+        })
+      });
+    }
+  }
+
+  // ---------------- tab: renewal ----------------
+  function renderRenewalTab(data) {
+    const container = document.getElementById('tabContent');
+    const { summary, financial } = data.renewal;
+    const allItems = data.renewal.items;
+    if (!allItems.length) { container.innerHTML = panel('Rent Renewal', null, `<div class="empty-note">No rent renewal data found in this workbook.</div>`); return; }
+
+    const items = filterByMonth(allItems, 'doneDate', selectedMonth);
+    const weekly = selectedMonth !== 'all' ? weeklyBreakdown(items, 'doneDate', 'advanceIncreasePct') : null;
+    const weeklyAdvanceImpact = selectedMonth !== 'all' ? weeklyBreakdown(
+      items.map(i => ({ doneDate: i.doneDate, delta: (i.newAdvance !== null && i.previousAdvance !== null) ? i.newAdvance - i.previousAdvance : 0 })),
+      'doneDate', 'delta'
+    ) : null;
+
+    const byCat = {};
+    items.forEach(i => {
+      const key = i.category || 'Unspecified';
+      if (!byCat[key]) byCat[key] = [];
+      if (i.advanceIncreasePct !== null) byCat[key].push(i.advanceIncreasePct);
+    });
+    const catNames = Object.keys(byCat);
+
+    container.innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card"><div class="s-label">Obtained rate</div><div class="s-value">${fmtPct(summary.obtainedPct, 0)}</div></div>
+        <div class="stat-card"><div class="s-label">On time</div><div class="s-value">${fmtInt(summary.onTime)}</div></div>
+        <div class="stat-card"><div class="s-label">Met deadline</div><div class="s-value">${fmtInt(summary.meet)} / ${fmtInt(summary.total)}</div></div>
+        <div class="stat-card"><div class="s-label">Failed deadline</div><div class="s-value" style="color:var(--red)">${fmtInt(summary.failed)}</div></div>
+      </div>
+      ${financial ? `
+      <div class="grid-4">
+        <div class="stat-card"><div class="s-label">Advance financial impact</div><div class="s-value" style="color:var(--amber)">${fmtMoney(financial.advanceImpact)}</div><div class="s-sub">${fmtPct(financial.advanceImpactPct, 1)} vs. previous</div></div>
+        <div class="stat-card"><div class="s-label">Rent impact (monthly)</div><div class="s-value" style="color:var(--amber)">${fmtMoney(financial.rentImpactMonthly)}</div><div class="s-sub">${fmtPct(financial.rentImpactPct, 1)} vs. previous</div></div>
+        <div class="stat-card"><div class="s-label">Rent impact (annualized)</div><div class="s-value" style="color:var(--red)">${fmtMoney(financial.rentImpactAnnual)}</div><div class="s-sub">projected added cost / yr</div></div>
+        <div class="stat-card"><div class="s-label">New advance committed</div><div class="s-value">${fmtMoney(financial.newAdvanceTotal)}</div><div class="s-sub">was ${fmtMoney(financial.previousAdvanceTotal)}</div></div>
+      </div>` : ''}
+      ${weekly ? panel(`Weekly Breakdown — ${monthLabel(selectedMonth)}`, 'advance financial impact by week', `<div class="chart-box" style="height:220px"><canvas id="chartRenewalWeekly"></canvas></div>`) : ''}
+      <div class="grid-2">
+        ${panel('Deadline Outcomes', null, `<div class="chart-box" style="height:220px"><canvas id="chartRenewalOutcome"></canvas></div>`)}
+        ${panel('Avg. Advance Increase by Category', null, `<div class="chart-box" style="height:220px"><canvas id="chartRenewalCat"></canvas></div>`)}
+      </div>
+      ${items.length ? panel('Renewal Records', `${items.length} records${selectedMonth !== 'all' ? ' · ' + monthLabel(selectedMonth) : ''}`, table(
+        [
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'Category', key: 'category' },
+          { label: 'New advance', num: true, render: r => fmtMoney(r.newAdvance) },
+          { label: 'New rent', num: true, render: r => fmtMoney(r.newRent) },
+          { label: 'Advance Δ%', num: true, render: r => fmtPct(r.advanceIncreasePct, 0) },
+          { label: 'Rent Δ%', num: true, render: r => fmtPct(r.rentIncreasePct, 0) },
+          { label: 'Done date', render: r => fmtDate(r.doneDate) },
+          { label: 'Deed valid till', render: r => fmtDate(r.lastDeedValidity) },
+          { label: 'Evaluation', render: r => badge(r.evaluation || '—', String(r.evaluation).includes('Meet') ? 'good' : 'bad') },
+        ], items)) : panel('Renewal Records', null, `<div class="empty-note">No renewals finalized in ${monthLabel(selectedMonth)}.</div>`)}
+    `;
+
+    if (weekly) {
+      makeChart('chartRenewalWeekly', {
+        type: 'bar',
+        data: {
+          labels: weeklyAdvanceImpact.labels,
+          datasets: [
+            { label: 'Advance impact', data: weeklyAdvanceImpact.values, backgroundColor: COLORS.amber(), borderRadius: 2, yAxisID: 'y' },
+            { label: 'Renewals done', data: weekly.counts, backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2, yAxisID: 'y1' },
+          ]
+        },
+        options: baseChartOptions({
+          scales: {
+            x: { grid: { display: false } },
+            y: { beginAtZero: true, position: 'left', ticks: { color: COLORS.textDim() } },
+            y1: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { color: COLORS.textDim(), stepSize: 1 } },
+          }
+        })
+      });
+    }
+
+    makeChart('chartRenewalOutcome', {
+      type: 'doughnut',
+      data: { labels: ['Met deadline', 'Failed deadline'], datasets: [{ data: [summary.meet, summary.failed], backgroundColor: [COLORS.teal(), COLORS.red()], borderWidth: 0 }] },
+      options: baseChartOptions({ cutout: '68%', scales: {}, plugins: { legend: { position: 'bottom', labels: { color: COLORS.textDim(), font: { family: "'IBM Plex Mono', monospace", size: 10.5 } } } } })
+    });
+
+    if (catNames.length) {
+      makeChart('chartRenewalCat', {
+        type: 'bar',
+        data: { labels: catNames, datasets: [{ data: catNames.map(c => { const m = mean(byCat[c]); return m !== null ? +(m * 100).toFixed(1) : null; }), backgroundColor: COLORS.amber(), borderRadius: 2, maxBarThickness: 60 }] },
+        options: baseChartOptions({ plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '%' } } }, scales: { x: { grid: { display: false } }, y: { ticks: { color: COLORS.textDim(), callback: v => v + '%' } } } })
+      });
+    }
+  }
+
+  // ---------------- tab: asset ----------------
+  function renderAssetTab(data) {
+    const container = document.getElementById('tabContent');
+    const items = data.assetMgt.items;
+    if (!items.length) { container.innerHTML = panel('Asset & Rental', null, `<div class="empty-note">No asset/rental data found in this workbook.</div>`); return; }
+
+    const totalNetPayable = sum(items.map(i => i.netPayable));
+    const showroomCount = items.filter(i => i.category === 'Showroom').length;
+    const godownCount = items.filter(i => i.category === 'Godown').length;
+    function monthsLeft(s) {
+      if (!s) return null;
+      const m = String(s).match(/-?\d+/);
+      return m ? parseInt(m[0], 10) : null;
+    }
+    const expiringSoon = items.filter(i => { const m = monthsLeft(i.expireWithin); return m !== null && m <= 6; }).length;
+
+    const rows = items.slice().sort((a, b) => {
+      const ma = monthsLeft(a.expireWithin), mb = monthsLeft(b.expireWithin);
+      if (ma === null) return 1; if (mb === null) return -1;
+      return ma - mb;
+    });
+
+    container.innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card"><div class="s-label">Active contracts</div><div class="s-value">${fmtInt(items.length)}</div></div>
+        <div class="stat-card"><div class="s-label">Showroom / Godown</div><div class="s-value">${showroomCount} / ${godownCount}</div></div>
+        <div class="stat-card"><div class="s-label">Monthly net payable</div><div class="s-value">${fmtMoney(totalNetPayable)}</div></div>
+        <div class="stat-card"><div class="s-label">Expiring &le; 6 months</div><div class="s-value" style="color:${expiringSoon ? 'var(--red)' : 'var(--teal)'}">${fmtInt(expiringSoon)}</div></div>
+      </div>
+      ${panel('Rental Contracts', `${items.length} records, sorted by nearest expiry`, table(
+        [
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'Category', key: 'category' },
+          { label: 'Current rental', num: true, render: r => fmtMoney(r.currentRental) },
+          { label: 'Net payable', num: true, render: r => fmtMoney(r.netPayable) },
+          { label: 'RM Officer', key: 'rmOfficer' },
+          { label: 'Ending date', render: r => fmtDate(r.endingDate) },
+          { label: 'Expires', render: r => { const m = monthsLeft(r.expireWithin); const cls = m === null ? 'neutral' : m <= 6 ? 'bad' : m <= 12 ? 'warn' : 'good'; return badge(r.expireWithin || '—', cls); } },
+        ], rows))}
+    `;
+  }
+
+  // ---------------- tab: display plan ----------------
+  function renderDisplayTab(data) {
+    const container = document.getElementById('tabContent');
+    const { items, categories } = data.displayPlan;
+    if (!items.length) { container.innerHTML = panel('Display Plan', null, `<div class="empty-note">No display plan data found in this workbook.</div>`); return; }
+
+    const byLoc = {};
+    items.forEach(i => {
+      const key = i.suffix;
+      if (!byLoc[key]) byLoc[key] = { rmo: i.rmo, cats: {}, avgs: [] };
+      categories.forEach(c => {
+        if (!byLoc[key].cats[c]) byLoc[key].cats[c] = [];
+        if (i.categories[c] !== null && i.categories[c] !== undefined) byLoc[key].cats[c].push(i.categories[c]);
+      });
+      if (i.average !== null) byLoc[key].avgs.push(i.average);
+    });
+    const locRows = Object.keys(byLoc).map(loc => {
+      const rec = byLoc[loc];
+      const out = { suffix: loc, rmo: rec.rmo, overall: mean(rec.avgs) };
+      categories.forEach(c => { out[c] = mean(rec.cats[c]); });
+      return out;
+    }).sort((a, b) => (a.overall ?? 1) - (b.overall ?? 1));
+
+    const catAvgs = categories.map(c => mean(items.map(i => i.categories[c])));
+
+    container.innerHTML = `
+      <div class="grid-2">
+        ${panel('Compliance by Category', null, `<div class="chart-box" style="height:230px"><canvas id="chartDispCatDetail"></canvas></div>`)}
+        <div class="panel">
+          <div class="panel-head"><h2>Snapshot</h2></div>
+          <div class="grid-2" style="gap:12px">
+            <div class="stat-card"><div class="s-label">Locations tracked</div><div class="s-value">${fmtInt(locRows.length)}</div></div>
+            <div class="stat-card"><div class="s-label">SKU slots checked</div><div class="s-value">${fmtInt(items.length)}</div></div>
+            <div class="stat-card"><div class="s-label">Overall compliance</div><div class="s-value">${fmtPct(mean(items.map(i => i.average)), 0)}</div></div>
+            <div class="stat-card"><div class="s-label">Categories</div><div class="s-value" style="font-size:15px">${categories.join(' / ')}</div></div>
+          </div>
+        </div>
+      </div>
+      ${panel('Compliance by Location', `${locRows.length} locations, weakest first`, table(
+        [
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'RMO', key: 'rmo' },
+          ...categories.map(c => ({ label: c, render: r => fmtPct(r[c], 0) })),
+          { label: 'Overall', render: r => progressCell(r.overall) },
+        ], locRows))}
+    `;
+
+    makeChart('chartDispCatDetail', {
+      type: 'bar',
+      data: { labels: categories, datasets: [{ data: catAvgs.map(v => v !== null ? +(v * 100).toFixed(1) : null), backgroundColor: [COLORS.teal(), COLORS.amber(), COLORS.blue(), COLORS.red()], borderRadius: 2, maxBarThickness: 60 }] },
+      options: baseChartOptions({ plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => ctx.parsed.y + '%' } } }, scales: { x: { grid: { display: false } }, y: { beginAtZero: true, max: 100, ticks: { color: COLORS.textDim(), callback: v => v + '%' } } } })
+    });
+  }
+
+  // ---------------- tab: visits ----------------
+  function renderVisitsTab(data) {
+    const container = document.getElementById('tabContent');
+    const items = data.visit.items;
+    if (!items.length) { container.innerHTML = panel('Store Visits', null, `<div class="empty-note">No store visit data found in this workbook.</div>`); return; }
+    const totalPlan = sum(items.map(i => i.plan));
+    const totalActual = sum(items.map(i => i.actual));
+
+    container.innerHTML = `
+      <div class="grid-3">
+        <div class="stat-card"><div class="s-label">Planned visits</div><div class="s-value">${fmtInt(totalPlan)}</div></div>
+        <div class="stat-card"><div class="s-label">Actual visits</div><div class="s-value">${fmtInt(totalActual)}</div></div>
+        <div class="stat-card"><div class="s-label">Completion</div><div class="s-value">${fmtPct(totalPlan ? totalActual / totalPlan : null, 0)}</div></div>
+      </div>
+      ${panel('Plan vs. Actual by Employee', null, `<div class="chart-box" style="height:260px"><canvas id="chartVisitDetail"></canvas></div>`)}
+      ${panel('Visit Records', `${items.length} records`, table(
+        [
+          { label: 'Department', key: 'department' },
+          { label: 'Employee', key: 'employee' },
+          { label: 'Mobile', key: 'mobile' },
+          { label: 'Plan', num: true, render: r => fmtInt(r.plan) },
+          { label: 'Actual', num: true, render: r => fmtInt(r.actual) },
+          { label: 'Completion', render: r => progressCell(r.plan ? r.actual / r.plan : null) },
+        ], items))}
+    `;
+
+    makeChart('chartVisitDetail', {
+      type: 'bar',
+      data: {
+        labels: items.map(i => i.employee),
+        datasets: [
+          { label: 'Plan', data: items.map(i => i.plan), backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 2 },
+          { label: 'Actual', data: items.map(i => i.actual), backgroundColor: COLORS.amber(), borderRadius: 2 },
+        ]
+      },
+      options: baseChartOptions({ scales: { x: { grid: { display: false } }, y: { beginAtZero: true } } })
+    });
+  }
+
+  // ---------------- tab: financial impact ----------------
+  function renderFinancialTab(data) {
+    const container = document.getElementById('tabContent');
+
+    const reno = data.renovation.totals;
+    const maint = data.maintenance.totals;
+    const renewFin = data.renewal.financial;
+    const assetMonthly = sum(data.assetMgt.items.map(i => i.netPayable));
+    const assetAnnual = assetMonthly * 12;
+
+    // unified financial events, filterable by month
+    const events = [];
+    data.renovation.items.forEach(i => events.push({ date: i.completeDate, type: 'Renovation', suffix: i.suffix, amount: i.utilized, note: `${i.type || ''} · ${i.status || ''}`.trim() }));
+    data.maintenance.items.forEach(i => events.push({ date: i.completeDate, type: 'Maintenance', suffix: i.suffix, amount: i.utilized, note: i.category || '' }));
+    data.renewal.items.forEach(i => {
+      const advDelta = (i.newAdvance !== null && i.previousAdvance !== null) ? i.newAdvance - i.previousAdvance : null;
+      const rentDelta = (i.newRent !== null && i.previousRent !== null) ? i.newRent - i.previousRent : null;
+      events.push({ date: i.doneDate, type: 'Rent Renewal', suffix: i.suffix, amount: advDelta, note: rentDelta !== null ? `rent ${rentDelta >= 0 ? '+' : ''}${fmtMoney(rentDelta)}/mo` : '' });
+    });
+
+    const filteredEvents = filterByMonth(events, 'date', selectedMonth).sort((a, b) => {
+      const da = parseDateVal(a.date), db = parseDateVal(b.date);
+      if (!da) return 1; if (!db) return -1;
+      return db - da;
+    });
+
+    const weekly = selectedMonth !== 'all' ? weeklyBreakdown(filteredEvents, 'date', 'amount') : null;
+
+    const totalCommitted = (reno ? reno.utilized : 0) + (maint ? maint.utilized : 0) + (renewFin ? renewFin.advanceImpact || 0 : 0);
+
+    container.innerHTML = `
+      <div class="grid-4">
+        <div class="stat-card"><div class="s-label">Renovation utilized</div><div class="s-value">${fmtMoney(reno ? reno.utilized : 0)}</div><div class="s-sub">of ${fmtMoney(reno ? reno.budget : 0)} budget</div></div>
+        <div class="stat-card"><div class="s-label">Maintenance utilized</div><div class="s-value">${fmtMoney(maint ? maint.utilized : 0)}</div><div class="s-sub">${fmtInt(maint ? maint.count : 0)} tickets</div></div>
+        <div class="stat-card"><div class="s-label">Rent advance impact</div><div class="s-value" style="color:var(--amber)">${fmtMoney(renewFin ? renewFin.advanceImpact : 0)}</div><div class="s-sub">${fmtPct(renewFin ? renewFin.advanceImpactPct : null, 1)} vs. previous</div></div>
+        <div class="stat-card"><div class="s-label">Rent impact (annualized)</div><div class="s-value" style="color:var(--red)">${fmtMoney(renewFin ? renewFin.rentImpactAnnual : 0)}</div><div class="s-sub">${fmtMoney(renewFin ? renewFin.rentImpactMonthly : 0)}/mo added</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="stat-card"><div class="s-label">Recurring rental commitment (asset mgt.)</div><div class="s-value">${fmtMoney(assetMonthly)}<span style="font-size:12px;color:var(--text-faint)">/mo</span></div><div class="s-sub">${fmtMoney(assetAnnual)} annualized · not month-filtered (recurring)</div></div>
+        <div class="stat-card"><div class="s-label">Total capex + advance movement${selectedMonth !== 'all' ? ' (all-time)' : ''}</div><div class="s-value">${fmtMoney(totalCommitted)}</div><div class="s-sub">renovation + maintenance utilized + advance impact</div></div>
+      </div>
+      ${weekly ? panel(`Weekly Breakdown — ${monthLabel(selectedMonth)}`, 'combined financial movement across renovation, maintenance &amp; renewal', `<div class="chart-box" style="height:220px"><canvas id="chartFinWeekly"></canvas></div>`) : ''}
+      ${panel('Financial Impact by Category', null, `<div class="chart-box" style="height:250px"><canvas id="chartFinCategory"></canvas></div>`)}
+      ${filteredEvents.length ? panel('Financial Events', `${filteredEvents.length} records${selectedMonth !== 'all' ? ' · ' + monthLabel(selectedMonth) : ''}, most recent first`, table(
+        [
+          { label: 'Date', render: r => fmtDate(r.date) },
+          { label: 'Type', render: r => badge(r.type, r.type === 'Renovation' ? 'warn' : r.type === 'Maintenance' ? 'neutral' : 'good') },
+          { label: 'Suffix', key: 'suffix' },
+          { label: 'Amount', num: true, render: r => fmtMoney(r.amount) },
+          { label: 'Note', key: 'note' },
+        ], filteredEvents)) : panel('Financial Events', null, `<div class="empty-note">No financial events recorded in ${monthLabel(selectedMonth)}.</div>`)}
+    `;
+
+    if (weekly) {
+      makeChart('chartFinWeekly', {
+        type: 'bar',
+        data: { labels: weekly.labels, datasets: [{ label: 'Net financial movement', data: weekly.values, backgroundColor: COLORS.amber(), borderRadius: 2 }] },
+        options: baseChartOptions({ scales: { x: { grid: { display: false } }, y: { ticks: { color: COLORS.textDim(), callback: v => (v / 1e6) + 'M' } } }, plugins: { legend: { display: false } } })
+      });
+    }
+
+    makeChart('chartFinCategory', {
+      type: 'bar',
+      data: {
+        labels: [['Renovation', 'utilized'], ['Maintenance', 'utilized'], ['Rent advance', 'impact'], ['Rent impact', '(annualized)'], ['Recurring rent', '(annualized)']],
+        datasets: [{
+          data: [reno ? reno.utilized : 0, maint ? maint.utilized : 0, renewFin ? renewFin.advanceImpact : 0, renewFin ? renewFin.rentImpactAnnual : 0, assetAnnual],
+          backgroundColor: [COLORS.amber(), COLORS.blue(), COLORS.teal(), COLORS.red(), 'rgba(255,255,255,0.16)'],
+          borderRadius: 2,
+        }]
+      },
+      options: baseChartOptions({
+        indexAxis: 'y',
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (ctx) => fmtMoney(ctx.parsed.x) } } },
+        scales: { x: { beginAtZero: true, ticks: { color: COLORS.textDim(), callback: v => (v / 1e6) + 'M' } }, y: { grid: { display: false } } }
+      })
+    });
+  }
+
+  const RENDERERS = {
+    overview: renderOverviewTab,
+    kpi: renderKpiTab,
+    renovation: renderRenovationTab,
+    maintenance: renderMaintenanceTab,
+    renewal: renderRenewalTab,
+    asset: renderAssetTab,
+    display: renderDisplayTab,
+    visits: renderVisitsTab,
+    financial: renderFinancialTab,
+  };
+
+  function renderAll() {
+    renderHero(DATA);
+    renderTabs();
+    RENDERERS[activeTab](DATA);
+  }
+
+  // ---------------- data loading ----------------
+  const EXPECTED_SHEETS = ['RMD Team KPI', 'Renovation', 'Maintenance', 'Renewal', 'Asset Mgt.', 'Display Plan', 'Visit'];
+
+  function loadEmbedded() {
+    const raw = JSON.parse(document.getElementById('embedded-data').textContent);
+    RAW = raw;
+    DATA = parseWorkbookData(raw);
+    setSource('Sample data · Dashboard-RMD_V1_1.xlsx', false);
+  }
+
+  function setSource(label, isCustom) {
+    const box = document.getElementById('sourceStatus');
+    document.getElementById('sourceLabel').textContent = label;
+    box.classList.toggle('is-custom', !!isCustom);
+  }
+
+  function normalizeSheetName(name) {
+    return name.trim().toLowerCase();
+  }
+
+  function handleWorkbook(workbook, fileName) {
+    const foundSheets = {};
+    const missing = [];
+    EXPECTED_SHEETS.forEach(expected => {
+      const match = workbook.SheetNames.find(n => normalizeSheetName(n) === normalizeSheetName(expected));
+      if (match) {
+        const ws = workbook.Sheets[match];
+        let rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: null, raw: true });
+        rows = rows.map(row => row.map(cell => (cell instanceof Date) ? cell.toISOString().slice(0, 10) : cell));
+        foundSheets[expected] = rows;
+      } else {
+        missing.push(expected);
+        foundSheets[expected] = [];
+      }
+    });
+
+    RAW = foundSheets;
+    DATA = parseWorkbookData(foundSheets);
+    setSource(fileName, true);
+    activeTab = 'overview';
+    renderAll();
+
+    if (missing.length === EXPECTED_SHEETS.length) {
+      toast('No matching sheet names found — showing empty dashboard.', true);
+    } else if (missing.length) {
+      toast(`Loaded "${fileName}". Missing sheets: ${missing.join(', ')}.`, true);
+    } else {
+      toast(`Loaded "${fileName}" successfully.`);
+    }
+  }
+
+  function initUpload() {
+    const input = document.getElementById('fileInput');
+    input.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = new Uint8Array(ev.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+          handleWorkbook(workbook, file.name);
+        } catch (err) {
+          console.error(err);
+          toast('Could not read that file. Please upload a valid .xlsx workbook.', true);
+        }
+      };
+      reader.onerror = () => toast('Failed to read file.', true);
+      reader.readAsArrayBuffer(file);
+      input.value = '';
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      loadEmbedded();
+      activeTab = 'overview';
+      renderAll();
+      toast('Reverted to sample data.');
+    });
+  }
+
+  function init() {
+    if (window.Chart) {
+      Chart.defaults.color = COLORS.textDim();
+      Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+      Chart.defaults.borderColor = 'rgba(255,255,255,0.08)';
+    }
+    loadEmbedded();
+    initUpload();
+    renderAll();
+    document.getElementById('footerRight').textContent = 'Loaded ' + new Date().toLocaleString();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();
+</script>
+</body>
+</html># RMD-Dashboard
